@@ -47,10 +47,33 @@
       const UI = root.WordRecall.UI;
       const env = UI.detectInAppBrowser();
 
-      // 1. Register Offline Service Worker on http(s) origins (works on GitHub Pages & localhost!)
+      // 1. Register Offline Service Worker & trigger instant update checks on startup
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        let swReloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (swReloaded) return;
+          swReloaded = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => {
+            if (reg && typeof reg.update === 'function') {
+              reg.update().catch(() => {});
+            }
+          })
+          .catch(() => {});
       }
+
+      // Let tapping the mobile version badge force a clean latest-version refresh
+      document.querySelector('.mah-ver')?.addEventListener('click', async () => {
+        try {
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) await reg.update();
+          }
+        } catch (_) {}
+        window.location.reload();
+      });
 
       // 2. Capture Android/Chrome native install prompt
       const isStandalone = Boolean(

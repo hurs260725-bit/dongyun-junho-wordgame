@@ -209,10 +209,12 @@
 
   function isUntouchedDefaultPlaceholder(student) {
     if (!student) return false;
-    if (student.id !== 'student-default') return false;
-    if (student.name !== '예비고1 학생') return false;
-    if (student.passwordConfigured || student.passwordHash) return false;
-    return true;
+    // Remove ANY legacy auto-seeded '예비고1 학생' placeholder (even if user previously clicked test quizzes or typed a lock-screen PIN)
+    // Real user accounts or renamed accounts (name !== '예비고1 학생') are always preserved.
+    if (student.id === 'student-default' && String(student.name || '').trim() === '예비고1 학생') {
+      return true;
+    }
+    return false;
   }
 
   function ensureRegistryFields(reg) {

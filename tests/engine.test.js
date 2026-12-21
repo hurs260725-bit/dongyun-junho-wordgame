@@ -1957,7 +1957,7 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
   assert.strictEqual(freshReg.activeStudentId, null);
   assert.strictEqual(freshReg.sessionLocked, true);
 
-  // 2) Existing phone that had auto-generated '예비고1 학생' (even with brief 10 XP preview clicks) -> auto-pruned on load!
+  // 2) Existing phone that had auto-generated '예비고1 학생' (even with passwordConfigured or 10 XP preview clicks) -> auto-pruned on load!
   const memGhost = new Map();
   const ghostLS = {
     getItem: (k) => (memGhost.has(k) ? memGhost.get(k) : null),
@@ -1972,20 +1972,20 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
       name: '예비고1 학생',
       avatar: '🦊',
       schoolLevel: 'high',
-      salt: null,
-      passwordHash: null,
-      passwordConfigured: false
+      salt: 'some_salt',
+      passwordHash: 'some_hash',
+      passwordConfigured: true
     }]
   }));
   const previewState = Storage.createDefaultState();
   previewState.profile.xp = 10;
   Accounts.saveStudentState('student-default', previewState, ghostLS);
   const cleanedReg = Accounts.loadRegistry(ghostLS);
-  assert.strictEqual(cleanedReg.students.length, 0, 'Unconfigured placeholder 예비고1 학생 must be auto-pruned even after brief preview clicks');
+  assert.strictEqual(cleanedReg.students.length, 0, 'Auto-generated placeholder 예비고1 학생 must always be pruned');
   assert.strictEqual(cleanedReg.activeStudentId, null);
   assert.strictEqual(cleanedReg.sessionLocked, true);
 
-  // 3) Safety check: if a user explicitly configured a password or renamed the account, NEVER delete it!
+  // 3) Safety check: a renamed or user-registered student account is ALWAYS preserved!
   const memReal = new Map();
   const realLS = {
     getItem: (k) => (memReal.has(k) ? memReal.get(k) : null),
@@ -1997,7 +1997,7 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
     sessionLocked: false,
     students: [{
       id: 'student-default',
-      name: '예비고1 학생',
+      name: '허준호',
       avatar: '🦊',
       schoolLevel: 'high',
       salt: 'custom_salt',
@@ -2009,7 +2009,7 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
   realState.profile.xp = 350;
   Accounts.saveStudentState('student-default', realState, realLS);
   const keptReg = Accounts.loadRegistry(realLS);
-  assert.strictEqual(keptReg.students.length, 1, 'Explicitly password-configured account must be preserved');
+  assert.strictEqual(keptReg.students.length, 1, 'Renamed or user-registered student account must be preserved');
 });
 
 // Async webhook delivery verification

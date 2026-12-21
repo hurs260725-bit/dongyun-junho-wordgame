@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dongyun-junho-wordgame-v3-5';
+const CACHE_NAME = 'dongyun-junho-wordgame-v3-6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -46,15 +46,16 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first for HTML/JS/CSS so updates arrive right away, with full offline cache fallback!
+// Always bypass stale HTTP cache on network-first fetch so PWA updates arrive immediately!
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const freshReq = new Request(req, { cache: 'no-cache' });
   event.respondWith(
-    fetch(req)
+    fetch(freshReq)
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
