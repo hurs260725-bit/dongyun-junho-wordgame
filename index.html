@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="동윤준호 단어게임" />
+  <title>동윤준호 단어게임 — v2.7</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232563EB'/%3E%3Cstop offset='100%25' stop-color='%234F46E5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%23FFFFFF' font-family='sans-serif' font-weight='900' font-size='26'%3EDJ%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles/main.css?v=20" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Left Navigation Rail (Desktop — Clean Architectural Studio Rail) -->
+    <aside class="sidebar" aria-label="주 메뉴">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">DJ</div>
+        <div class="brand-text-wrap">
+          <div class="brand-name">동윤준호 단어게임</div>
+          <div class="brand-sub-row">
+            <span class="brand-sub">기억 회수 작전</span>
+            <span class="brand-version-badge" title="업데이트 버전">v2.7</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Student Profile Card (Roomy 2-row layout, zero truncation) -->
+      <div class="student-account-box">
+        <div class="sab-info">
+          <span class="sab-avatar" id="sidebar-student-avatar">🦊</span>
+          <div class="sab-text">
+            <strong id="sidebar-student-name">예비고1 학생</strong>
+            <span id="sidebar-student-count">학생 로그인 · 등록 1명</span>
+          </div>
+        </div>
+        <div class="sab-actions sab-actions-grid">
+          <button type="button" class="btn btn-xs sab-btn" id="btn-open-account-modal">🔑 로그인</button>
+          <button type="button" class="btn btn-xs sab-btn" id="btn-sidebar-register">➕ 등록</button>
+          <button type="button" class="btn btn-xs sab-btn sab-logout-btn" id="btn-sidebar-lock" title="로그아웃 및 로그인 화면으로 이동">🚪 로그아웃</button>
+          <button type="button" class="btn btn-xs sab-btn sab-admin-btn" id="btn-sidebar-admin" disabled title="학생 계정 로그인 중에는 관리자 버튼이 비활성화됩니다">🛡️ 관리자</button>
+        </div>
+      </div>
+
+      <!-- Color-Coded Goal Pack Switcher -->
+      <div class="sidebar-section">
+        <div class="sidebar-label">목표 단어팩</div>
+        <div class="pack-switcher" role="group" aria-label="목표 선택">
+          <button type="button" class="pack-btn active" data-pack-switch="csat">수능·내신</button>
+          <button type="button" class="pack-btn" data-pack-switch="toeic">토익</button>
+          <button type="button" class="pack-btn" data-pack-switch="conv">회화</button>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="화면 이동">
+        <button type="button" class="nav-item active" data-nav="dashboard">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-text">오늘 할 일</span>
+          <span class="nav-badge" id="nav-due-badge"></span>
+        </button>
+        <button type="button" class="nav-item" data-nav="arena">
+          <span class="nav-icon">🎮</span>
+          <span class="nav-text">게임·연습장</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="comprehension">
+          <span class="nav-icon">📖</span>
+          <span class="nav-text">독해·듣기 평가</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="diagnostic">
+          <span class="nav-icon">🧭</span>
+          <span class="nav-text">외운 단어 진단</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="library">
+          <span class="nav-icon">📚</span>
+          <span class="nav-text">단어장·넣기</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="stats">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">내 기록·진도</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="leaderboard">
+          <span class="nav-icon">🏆</span>
+          <span class="nav-text">학생 현황판</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="srs-legend">
+          <div class="sidebar-label">간격 복습 주기</div>
+          <div class="srs-chain">10분 → 1일 → 3일 → 7일 → 14일 → 30일 → 졸업</div>
+          <div class="sidebar-ver-meta">동윤준호 단어게임 · Update v2.7 (26.12.21)</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-column">
+      <!-- Mobile Native App Header (visible ≤ 960px) -->
+      <div class="mobile-app-header">
+        <div class="mah-brand">
+          <span class="mah-mark">DJ</span>
+          <div class="mah-title-col">
+            <strong>동윤준호 단어게임</strong>
+            <span class="mah-ver">v2.7</span>
+          </div>
+        </div>
+        <div class="mah-actions">
+          <button type="button" class="mah-student-btn" id="btn-mobile-account" aria-label="로그인 및 등록">
+            <span id="mobile-student-name">학생</span>
+            <span class="mah-caret">▾</span>
+          </button>
+          <button type="button" class="mah-icon-btn" id="btn-mobile-admin" disabled title="학생 로그인 중 관리자 비활성화" aria-label="관리자">🛡️</button>
+          <button type="button" class="mah-icon-btn" id="btn-mobile-lock" title="로그아웃" aria-label="로그아웃">🚪</button>
+        </div>
+      </div>
+
+      <!-- Top HUD Strip -->
+      <header class="hud-bar">
+        <div class="hud-profile">
+          <span class="hud-level-badge" id="hud-level">Lv.1</span>
+          <div class="hud-xp-group">
+            <div class="hud-title-row">
+              <strong id="hud-title">단어 입문자</strong>
+              <span id="hud-xp-text" class="tabular">0 / 140 XP</span>
+            </div>
+            <div class="hud-xp-track">
+              <div class="hud-xp-fill" id="hud-xp-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="hud-pill hud-time-pill" id="hud-focus-pill" title="학습·퀴즈·진단 화면 활동 기반 학습시간">
+            <span class="focus-dot idle" id="hud-focus-dot"></span>
+            <span class="time-label">활동 학습</span>
+            <strong id="hud-active-time" class="tabular">00:00</strong>
+            <span class="time-sep">/</span>
+            <span class="time-label">전체</span>
+            <strong id="hud-screen-time" class="tabular time-muted">00:00</strong>
+          </div>
+          <button type="button" class="hud-pill hud-streak-btn" id="btn-hud-streak" title="클릭해서 날짜별 출석·공부 시간 보기">🔥 <strong id="hud-streak" class="tabular">0일</strong></button>
+          <div class="hud-pill hud-combo-pill" title="현재 콤보">⚡ <strong id="hud-combo" class="tabular">0콤보</strong></div>
+          <div class="hud-pill pill-coin" title="보유 코인">🪙 <strong id="hud-coins" class="tabular">20</strong></div>
+          <button type="button" class="btn btn-ghost btn-sm hud-sound-btn" id="btn-toggle-sound">🔊 효과음</button>
+        </div>
+      </header>
+
+      <!-- Mobile Pack Strip (visible ≤ 960px) -->
+      <div class="mobile-pack-strip" role="group" aria-label="모바일 단어팩 선택">
+        <button type="button" class="pack-btn active" data-pack-switch="csat">수능·내신</button>
+        <button type="button" class="pack-btn" data-pack-switch="toeic">토익</button>
+        <button type="button" class="pack-btn" data-pack-switch="conv">회화</button>
+      </div>
+
+      <!-- Dynamic Workspace -->
+      <main id="main-content" class="main-content" tabindex="-1"></main>
+    </div>
+
+    <!-- Bottom Tab Bar (Mobile Native App Navigation) -->
+    <nav class="mobile-bottom-nav" aria-label="모바일 하단 메뉴">
+      <button type="button" class="m-nav-item active" data-nav="dashboard"><span class="m-nav-ic">🏠</span><span class="m-nav-lb">오늘</span></button>
+      <button type="button" class="m-nav-item" data-nav="arena"><span class="m-nav-ic">🎮</span><span class="m-nav-lb">연습</span></button>
+      <button type="button" class="m-nav-item" data-nav="diagnostic"><span class="m-nav-ic">🧭</span><span class="m-nav-lb">진단</span></button>
+      <button type="button" class="m-nav-item" data-nav="library"><span class="m-nav-ic">📚</span><span class="m-nav-lb">단어장</span></button>
+      <button type="button" class="m-nav-item" data-nav="stats"><span class="m-nav-ic">📊</span><span class="m-nav-lb">진도</span></button>
+      <button type="button" class="m-nav-item" data-nav="leaderboard"><span class="m-nav-ic">🏆</span><span class="m-nav-lb">랭킹</span></button>
+    </nav>
+  </div>
+
+  <!-- Scripts loaded in clean module dependency order (works on both file:// and HTTP) -->
+  <script src="js/data/wordPacks.js?v=19"></script>
+  <script src="js/data/miniDict.js?v=19"></script>
+  <script src="js/data/comprehensionBankExtra.js?v=19"></script>
+  <script src="js/data/comprehensionData.js?v=19"></script>
+  <script src="js/core/srs.js?v=19"></script>
+  <script src="js/core/rewards.js?v=19"></script>
+  <script src="js/core/storage.js?v=19"></script>
+  <script src="js/core/daily.js?v=19"></script>
+  <script src="js/core/speech.js?v=19"></script>
+  <script src="js/core/studyTimer.js?v=21"></script>
+  <script src="js/core/accounts.js?v=19"></script>
+  <script src="js/ui/mascots.js?v=19"></script>
+  <script src="js/ui/wordVisuals.js?v=19"></script>
+  <script src="js/ui/components.js?v=19"></script>
+  <script src="js/ui/minigames.js?v=19"></script>
+  <script src="js/ui/modes.js?v=19"></script>
+  <script src="js/ui/comprehension.js?v=19"></script>
+  <script src="js/ui/diagnostic.js?v=19"></script>
+  <script src="js/ui/library.js?v=19"></script>
+  <script src="js/ui/stats.js?v=20"></script>
+  <script src="js/ui/leaderboard.js?v=19"></script>
+  <script src="js/app.js?v=19"></script>
+</body>
+</html>

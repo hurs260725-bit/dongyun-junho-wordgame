@@ -1,0 +1,26 @@
+[
+  {
+    "word": "ubiquitous",
+    "phonetic": "/juːˈbɪk.wə.təs/",
+    "pos": "형용사",
+    "meaning": "어디에나 있는, 아주 흔한",
+    "exampleEn": "Smartphones have become ubiquitous in classrooms and cafes alike.",
+    "exampleKo": "스마트폰은 교실과 카페 어디에서나 흔히 볼 수 있게 되었다.",
+    "collocations": ["ubiquitous presence", "become ubiquitous"],
+    "etymology": "ubi(어디에나, 라틴어) → 곳곳에 존재하는",
+    "synonyms": ["omnipresent", "everywhere"],
+    "antonyms": ["rare", "scarce"]
+  },
+  {
+    "word": "pragmatic",
+    "phonetic": "/præɡˈmæt.ɪk/",
+    "pos": "형용사",
+    "meaning": "실용적인, 현실적인",
+    "exampleEn": "She took a pragmatic approach by reviewing ten words during every bus ride.",
+    "exampleKo": "그녀는 버스 탈 때마다 10단어씩 복습하는 실용적인 접근을 택했다.",
+    "collocations": ["pragmatic approach", "pragmatic solution"],
+    "etymology": "pragma(행동/실제 일) → 이론보다 실제 효과를 중시하는",
+    "synonyms": ["practical", "realistic"],
+    "antonyms": ["idealistic", "impractical"]
+  }
+]
