@@ -1609,15 +1609,19 @@
             ${activeTab === 'admin_login' ? `
               ${app.isAdminMode() ? `
                 <div class="am-form">
-                  <div class="am-info-note">🛡️ 현재 <strong>관리자 모드</strong>가 활성화되어 있습니다. 사이드바의 [🛡️ 관리자] 버튼을 누르거나 아래 버튼으로 관리자 센터를 열 수 있습니다.</div>
+                  <div class="am-info-note">🛡️ 현재 전용 관리자 계정 <strong>admin</strong>으로 로그인 중입니다. 학생 계정과 분리되어 관리 기능만 사용할 수 있습니다.</div>
                   <div class="inline-actions">
                     <button type="button" class="btn btn-primary btn-lg" id="btn-am-open-admin-center">🛡️ 관리자 센터 열기</button>
-                    <button type="button" class="btn btn-secondary btn-lg" id="btn-am-lock-admin-mode">🔒 관리자 모드 잠그기</button>
+                    <button type="button" class="btn btn-secondary btn-lg" id="btn-am-lock-admin-mode">🔒 관리자 로그아웃(학생 전환)</button>
                   </div>
                 </div>
               ` : (Accounts.needsAdminPinSetup(app.registry) ? `
                 <form id="form-am-admin-setup" class="am-form">
-                  <div class="am-info-note">학생 계정 로그인 중에는 관리자 버튼이 잠겨 있습니다. 부모님·선생님 전용 <strong>최초 관리자 비밀번호(4자 이상)</strong>를 설정하면 관리자 모드가 활성화됩니다.</div>
+                  <div class="am-info-note">학생 계정(<strong>${escHtml(currentStudent.name)}</strong>)과 분리된 <strong>전용 관리자 아이디 <code>admin</code></strong>의 최초 비밀번호(4자 이상)를 설정해 주세요.</div>
+                  <div class="form-group">
+                    <label class="form-label" for="am-adm-setup-id">관리자 아이디 (고정)</label>
+                    <input type="text" id="am-adm-setup-id" class="text-input full-width" value="${escHtml((app.registry.admin && app.registry.admin.username) || 'admin')}" readonly />
+                  </div>
                   <div class="form-group">
                     <label class="form-label" for="am-adm-setup-pin1">새 관리자 비밀번호 (4자 이상)</label>
                     <input type="password" id="am-adm-setup-pin1" class="text-input full-width" minlength="4" required autocomplete="new-password" />
@@ -1626,16 +1630,20 @@
                     <label class="form-label" for="am-adm-setup-pin2">새 관리자 비밀번호 확인</label>
                     <input type="password" id="am-adm-setup-pin2" class="text-input full-width" minlength="4" required autocomplete="new-password" />
                   </div>
-                  <button type="submit" class="btn btn-primary btn-lg full-width">관리자 비밀번호 설정 후 로그인</button>
+                  <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ admin 계정 비밀번호 설정 후 로그인</button>
                 </form>
               ` : `
                 <form id="form-am-admin-login" class="am-form">
-                  <div class="am-info-note">학생 계정(<strong>${escHtml(currentStudent.name)}</strong>) 로그인 중에는 관리자 버튼이 비활성화됩니다. 부모님·선생님 비밀번호로 인증하면 관리자 기능이 활성화됩니다.</div>
+                  <div class="am-info-note">학생 계정(<strong>${escHtml(currentStudent.name)}</strong>)은 학생 전용입니다. 관리자 기능을 사용하려면 전용 관리자 아이디 <strong><code>admin</code></strong>과 비밀번호로 로그인하세요.</div>
                   <div class="form-group">
-                    <label class="form-label" for="am-adm-pin">관리자(부모님·선생님) 비밀번호</label>
+                    <label class="form-label" for="am-adm-id">관리자 아이디</label>
+                    <input type="text" id="am-adm-id" class="text-input full-width" value="${escHtml((app.registry.admin && app.registry.admin.username) || 'admin')}" placeholder="admin" required autocomplete="username" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="am-adm-pin">관리자 비밀번호</label>
                     <input type="password" id="am-adm-pin" class="text-input full-width" placeholder="관리자 비밀번호 입력" required autocomplete="current-password" />
                   </div>
-                  <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ 관리자 로그인 및 센터 열기</button>
+                  <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ admin 관리자로 로그인하기</button>
                 </form>
               `)}
             ` : ''}
@@ -1816,15 +1824,17 @@
 
       backdrop.querySelector('#form-am-admin-login')?.addEventListener('submit', (e) => {
         e.preventDefault();
+        const uid = backdrop.querySelector('#am-adm-id')?.value || 'admin';
         const pin = backdrop.querySelector('#am-adm-pin')?.value || '';
-        if (!Accounts.verifyAdminPin(app.registry, pin)) {
-          errorMsg = '관리자 비밀번호가 일치하지 않습니다.';
+        const auth = Accounts.verifyAdminCredentials(app.registry, uid, pin);
+        if (!auth.ok) {
+          errorMsg = auth.error;
           renderModal();
           return;
         }
         adminSessionUnlocked = true;
         if (typeof app.setAdminMode === 'function') app.setAdminMode(true);
-        showToast('관리자 모드로 로그인했습니다!', 'success');
+        showToast(`🛡️ 관리자(${auth.username}) 계정으로 로그인했습니다!`, 'success');
         close();
         const startTab = Accounts.getUnreadAdminMessagesCount(app.registry) > 0 ? 'redemptions' : 'users';
         openAdminRewardsModal(app, () => app.updateHud(), startTab);
@@ -1918,7 +1928,11 @@
             ` : ''}
             ${needsAdminSetup ? `
               <form id="form-lock-admin-setup" class="am-form">
-                <div class="am-info-note">처음 관리자 모드를 사용합니다. 부모님·선생님 전용 <strong>새 관리자 비밀번호(4자 이상)</strong>를 설정해 주세요.</div>
+                <div class="am-info-note">관리자 전용 아이디는 <strong><code>admin</code></strong>입니다. 학생 계정과 완전히 분리되며, 최초 1회 관리자 비밀번호(4자 이상)를 설정해 주세요.</div>
+                <div class="form-group">
+                  <label class="form-label" for="lock-adm-setup-id">관리자 아이디 (고정)</label>
+                  <input type="text" id="lock-adm-setup-id" class="text-input full-width" value="${escHtml((app.registry.admin && app.registry.admin.username) || 'admin')}" readonly />
+                </div>
                 <div class="form-group">
                   <label class="form-label" for="lock-adm-setup1">새 관리자 비밀번호 (4자 이상)</label>
                   <input type="password" id="lock-adm-setup1" class="text-input full-width" placeholder="4자 이상 비밀번호 설정" minlength="4" required autocomplete="new-password" />
@@ -1927,16 +1941,20 @@
                   <label class="form-label" for="lock-adm-setup2">새 관리자 비밀번호 확인</label>
                   <input type="password" id="lock-adm-setup2" class="text-input full-width" placeholder="비밀번호 한 번 더 입력" minlength="4" required autocomplete="new-password" />
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ 관리자 비밀번호 설정하고 로그인</button>
+                <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ admin 비밀번호 설정하고 로그인</button>
               </form>
             ` : `
               <form id="form-lock-admin-login" class="am-form">
-                <div class="am-info-note">부모님·선생님 관리자 비밀번호를 입력하면 <strong>관리자 모드</strong>로 로그인되어 학생 관리, 보상 상품 수정, 신청 알림 확인이 가능합니다.</div>
+                <div class="am-info-note">전용 관리자 아이디 <strong><code>admin</code></strong>과 비밀번호로 로그인하면 학생 계정과 분리된 <strong>관리자 모드</strong>로 접속됩니다.</div>
                 <div class="form-group">
-                  <label class="form-label" for="lock-adm-pin">관리자(부모님·선생님) 비밀번호</label>
+                  <label class="form-label" for="lock-adm-id">관리자 아이디</label>
+                  <input type="text" id="lock-adm-id" class="text-input full-width" value="${escHtml((app.registry.admin && app.registry.admin.username) || 'admin')}" placeholder="admin" required autocomplete="username" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="lock-adm-pin">관리자 비밀번호</label>
                   <input type="password" id="lock-adm-pin" class="text-input full-width" placeholder="관리자 비밀번호 입력" required autocomplete="current-password" />
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ 관리자로 로그인하기</button>
+                <button type="submit" class="btn btn-primary btn-lg full-width">🛡️ admin 관리자로 로그인하기</button>
               </form>
             `}
           ` : (mode === 'register' ? `
@@ -2045,9 +2063,11 @@
       });
       overlay.querySelector('#form-lock-admin-login')?.addEventListener('submit', (e) => {
         e.preventDefault();
+        const uid = overlay.querySelector('#lock-adm-id')?.value || 'admin';
         const pin = overlay.querySelector('#lock-adm-pin')?.value || '';
-        if (!Accounts.verifyAdminPin(app.registry, pin)) {
-          errorMsg = '관리자 비밀번호가 일치하지 않습니다.';
+        const auth = Accounts.verifyAdminCredentials(app.registry, uid, pin);
+        if (!auth.ok) {
+          errorMsg = auth.error;
           renderLock();
           return;
         }

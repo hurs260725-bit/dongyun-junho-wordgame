@@ -485,24 +485,29 @@
         if (el) el.textContent = text;
       };
 
+      const adminActive = this.isAdminMode();
+      const adminUsername = (this.registry.admin && this.registry.admin.username) || 'admin';
       const currentStudent = this.getCurrentStudent();
       const avatarEl = document.getElementById('sidebar-student-avatar');
-      if (avatarEl && root.WordRecall.Mascots) {
-        avatarEl.innerHTML = root.WordRecall.Mascots.renderAvatarSvg(currentStudent ? currentStudent.avatar : '🦊', 34);
+      if (adminActive) {
+        if (avatarEl) {
+          avatarEl.innerHTML = '<span class="sab-admin-emblem" aria-hidden="true">🛡️</span>';
+        }
+        setEl('sidebar-student-name', `${adminUsername} (관리자)`);
+        setEl('mobile-student-name', `🛡️ ${adminUsername}`);
+        setEl('sidebar-student-count', `관리자 계정 · 학생 ${this.registry.students.length}명 관리`);
       } else {
-        setEl('sidebar-student-avatar', currentStudent ? currentStudent.avatar : '🦊');
+        if (avatarEl && root.WordRecall.Mascots) {
+          avatarEl.innerHTML = root.WordRecall.Mascots.renderAvatarSvg(currentStudent ? currentStudent.avatar : '🦊', 34);
+        } else {
+          setEl('sidebar-student-avatar', currentStudent ? currentStudent.avatar : '🦊');
+        }
+        setEl('sidebar-student-name', currentStudent ? currentStudent.name : '예비고1 학생');
+        setEl('mobile-student-name', currentStudent ? currentStudent.name : '학생');
+        setEl('sidebar-student-count', `학생 계정 · 등록 ${this.registry.students.length}명`);
       }
-      setEl('sidebar-student-name', currentStudent ? currentStudent.name : '예비고1 학생');
-      setEl('mobile-student-name', currentStudent ? currentStudent.name : '학생');
-      setEl(
-        'sidebar-student-count',
-        this.isAdminMode()
-          ? `🛡️ 관리자 활성 · 학생 ${this.registry.students.length}명`
-          : `학생 로그인 · 등록 ${this.registry.students.length}명`
-      );
       document.body.setAttribute('data-pack', this.state.activePackId || 'csat');
 
-      const adminActive = this.isAdminMode();
       const unreadAdminMsgs = root.WordRecall.Accounts.getUnreadAdminMessagesCount
         ? root.WordRecall.Accounts.getUnreadAdminMessagesCount(this.registry)
         : 0;
@@ -515,7 +520,7 @@
           : '🛡️ 관리자';
         sidebarAdminBtn.title = adminActive
           ? (unreadAdminMsgs > 0 ? `관리자 센터 열기 (새 보상 신청 메시지 ${unreadAdminMsgs}건)` : '관리자 센터 열기')
-          : '학생 계정 로그인 중에는 관리자 버튼이 비활성화됩니다 (로그아웃 또는 로그인 > 관리자 로그인 이용)';
+          : '학생 계정 로그인 중에는 관리자 버튼이 비활성화됩니다 (관리자 아이디 admin으로 로그인 필요)';
       }
       const mobileAdminBtn = document.getElementById('btn-mobile-admin');
       if (mobileAdminBtn) {
@@ -1221,8 +1226,9 @@
                 <span class="pack-chip" style="--pack-accent:${packMeta.accentColor}">${escHtml(packMeta.name)} · ${words.length}단어</span>
                 <span class="hero-step-pill">${escHtml(primaryAction.stepLabel)}</span>
                 <button type="button" class="hero-student-chip" id="btn-hero-account">
-                  <span class="mini-av-wrap">${root.WordRecall.Mascots.renderAvatarSvg(currentStudent.avatar, 22)}</span>
-                  <span>${escHtml(currentStudent.name)} (${escHtml(currProg.schoolLevel.shortLabel)}) · 전환</span>
+                  ${this.isAdminMode()
+                    ? `<span>🛡️ ${(this.registry.admin && this.registry.admin.username) || 'admin'} (관리자 모드) · 계정 전환</span>`
+                    : `<span class="mini-av-wrap">${root.WordRecall.Mascots.renderAvatarSvg(currentStudent.avatar, 22)}</span><span>${escHtml(currentStudent.name)} (${escHtml(currProg.schoolLevel.shortLabel)}) · 전환</span>`}
                 </button>
               </div>
 

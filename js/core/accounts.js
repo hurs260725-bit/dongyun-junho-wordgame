@@ -4,6 +4,7 @@
   const ACCOUNTS_KEY = 'wordrecall_accounts_v1';
   const STATE_PREFIX = 'wordrecall_student_state_v1_';
   const LEGACY_STATE_KEY = 'wordrecall_app_state_v1';
+  const ADMIN_USERNAME = 'admin';
 
   const AVATARS = ['🦊', '🦁', '🐯', '🐼', '🚀', '⚡', '🎯', '🦉'];
 
@@ -178,6 +179,7 @@
 
   function createDefaultAdminConfig() {
     return {
+      username: ADMIN_USERNAME,
       pinSalt: null,
       pinHash: null,
       pinConfigured: false,
@@ -224,6 +226,9 @@
     }
     if (!reg.admin || typeof reg.admin !== 'object') {
       reg.admin = createDefaultAdminConfig();
+    }
+    if (!reg.admin.username || typeof reg.admin.username !== 'string') {
+      reg.admin.username = ADMIN_USERNAME;
     }
     // Migrate legacy default '0000' admin config -> force first-time PIN setup (N-04)
     if (reg.admin.isDefaultPin === true || !reg.admin.pinHash) {
@@ -368,6 +373,9 @@
     const cleanPw = String(password || '');
     if (!cleanName || cleanName.length < 1 || cleanName.length > 20) {
       return { ok: false, error: '학생 이름은 1~20자로 입력해 주세요.' };
+    }
+    if (cleanName.toLowerCase() === ADMIN_USERNAME || cleanName === '관리자') {
+      return { ok: false, error: `"${cleanName}"은(는) 관리자 전용 아이디입니다. 학생 본인의 이름을 입력해 주세요.` };
     }
     if (cleanPw.length < 4) {
       return { ok: false, error: '비밀번호는 4자 이상으로 설정해 주세요.' };
@@ -622,6 +630,19 @@
     ensureRegistryFields(registry);
     if (needsAdminPinSetup(registry)) return false;
     return hashPassword(String(pin || ''), registry.admin.pinSalt) === registry.admin.pinHash;
+  }
+
+  function verifyAdminCredentials(registry, username, pin) {
+    ensureRegistryFields(registry);
+    const expectedUser = String(registry.admin.username || ADMIN_USERNAME).trim().toLowerCase();
+    const enteredUser = String(username || '').trim().toLowerCase();
+    if (enteredUser !== expectedUser) {
+      return { ok: false, error: `관리자 아이디가 올바르지 않습니다. (관리자 아이디: ${registry.admin.username || ADMIN_USERNAME})` };
+    }
+    if (!verifyAdminPin(registry, pin)) {
+      return { ok: false, error: '관리자 비밀번호가 일치하지 않습니다.' };
+    }
+    return { ok: true, username: registry.admin.username || ADMIN_USERNAME };
   }
 
   function changeAdminPin(registry, currentPin, newPin, storageObj) {
@@ -1396,6 +1417,7 @@
     ACCOUNTS_KEY,
     STATE_PREFIX,
     LEGACY_STATE_KEY,
+    ADMIN_USERNAME,
     AVATARS,
     RECOVERY_QUESTIONS,
     SCHOOL_LEVELS,
@@ -1420,6 +1442,7 @@
     needsAdminPinSetup,
     setupInitialAdminPin,
     verifyAdminPin,
+    verifyAdminCredentials,
     changeAdminPin,
     addAdminReward,
     updateAdminReward,

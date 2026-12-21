@@ -1855,6 +1855,30 @@ test('58. 내 기록·진도 일간·월간·연간 누적 학습 및 집중도 
   assert.strictEqual(res.yearlySeries.length, 2, 'Must list both 2025 and 2026');
 });
 
+test('59. 관리자 별도 아이디(admin) 분리 · 학생(허정호) 전용 등록 · 예약 아이디 차단 검증', () => {
+  const mem = new Map();
+  const mockLS = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  const reg = Accounts.loadRegistry(mockLS);
+
+  assert.strictEqual(reg.admin.username, 'admin');
+  // Student cannot register with reserved admin ID
+  assert.strictEqual(Accounts.registerStudent(reg, { name: 'admin', password: 'pw1234' }, mockLS).ok, false);
+  assert.strictEqual(Accounts.registerStudent(reg, { name: 'ADMIN', password: 'pw1234' }, mockLS).ok, false);
+  assert.strictEqual(Accounts.registerStudent(reg, { name: '관리자', password: 'pw1234' }, mockLS).ok, false);
+
+  // 허정호 registers cleanly strictly as a student
+  const st = Accounts.registerStudent(reg, { name: '허정호', password: 'pw1234', schoolLevel: 'high' }, mockLS);
+  assert.strictEqual(st.ok, true);
+
+  // Admin PIN setup + credential verification requires username === 'admin'
+  assert.strictEqual(Accounts.setupInitialAdminPin(reg, '7391', '7391', mockLS).ok, true);
+  assert.strictEqual(Accounts.verifyAdminCredentials(reg, '허정호', '7391').ok, false, 'Student name must NOT authenticate as admin');
+  assert.strictEqual(Accounts.verifyAdminCredentials(reg, 'admin', '9999').ok, false, 'Wrong admin password must fail');
+  const okAdmin = Accounts.verifyAdminCredentials(reg, 'admin', '7391');
+  assert.strictEqual(okAdmin.ok, true);
+  assert.strictEqual(okAdmin.username, 'admin');
+});
+
 // Async webhook delivery verification
 (async () => {
   try {
