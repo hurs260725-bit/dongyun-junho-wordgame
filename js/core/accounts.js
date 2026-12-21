@@ -353,7 +353,13 @@
     const ls = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
     if (!ls) return false;
     try {
+      if (registry && typeof registry === 'object') {
+        registry.updatedAt = Date.now();
+      }
       ls.setItem(ACCOUNTS_KEY, JSON.stringify(registry));
+      if (!storageObj && root.WordRecall && typeof root.WordRecall._onLocalRegistrySaved === 'function') {
+        root.WordRecall._onLocalRegistrySaved(registry);
+      }
       return true;
     } catch (e) {
       return false;
@@ -388,11 +394,17 @@
     let primaryWritten = false;
     try {
       prevPrimary = ls.getItem(primaryKey);
+      if (state && typeof state === 'object') {
+        state.updatedAt = Date.now();
+      }
       const json = JSON.stringify(state);
       ls.setItem(primaryKey, json);
       primaryWritten = true;
       if (studentId === 'student-default') {
         ls.setItem(LEGACY_STATE_KEY, json);
+      }
+      if (!storageObj && root.WordRecall && typeof root.WordRecall._onLocalStudentStateSaved === 'function') {
+        root.WordRecall._onLocalStudentStateSaved(studentId, state);
       }
       return true;
     } catch (e) {
@@ -598,6 +610,11 @@
 
     const prevStudents = registry.students.slice();
     const prevActive = registry.activeStudentId;
+    const prevDeleted = registry.deletedStudentIds ? { ...registry.deletedStudentIds } : {};
+    if (!registry.deletedStudentIds || typeof registry.deletedStudentIds !== 'object') {
+      registry.deletedStudentIds = {};
+    }
+    registry.deletedStudentIds[studentId] = Date.now();
     registry.students = registry.students.filter((s) => s.id !== studentId);
     if (registry.activeStudentId === studentId) {
       registry.activeStudentId = registry.students[0].id;
@@ -606,6 +623,7 @@
     if (!saveRegistry(registry, storageObj)) {
       registry.students = prevStudents;
       registry.activeStudentId = prevActive;
+      registry.deletedStudentIds = prevDeleted;
       return { ok: false, storageFailed: true, error: '저장 오류로 학생 계정을 삭제하지 못했습니다.' };
     }
 
@@ -661,6 +679,7 @@
     registry.admin.pinSalt = newSalt;
     registry.admin.pinHash = hashPassword(clean, newSalt);
     registry.admin.pinConfigured = true;
+    registry.admin.pinUpdatedAt = Date.now();
     registry.admin.isDefaultPin = false;
     if (!saveRegistry(registry, storageObj)) {
       registry.admin = prevAdmin;
@@ -706,6 +725,7 @@
     registry.admin.pinSalt = newSalt;
     registry.admin.pinHash = hashPassword(clean, newSalt);
     registry.admin.pinConfigured = true;
+    registry.admin.pinUpdatedAt = Date.now();
     registry.admin.isDefaultPin = false;
     if (!saveRegistry(registry, storageObj)) {
       registry.admin.pinSalt = prevSalt;
@@ -732,6 +752,7 @@
     const prevRewards = registry.admin.rewards.slice();
     registry.admin.rewards.push(item);
     registry.admin.rewards.sort((a, b) => a.cost - b.cost);
+    registry.admin.rewardsUpdatedAt = Date.now();
     if (!saveRegistry(registry, storageObj)) {
       registry.admin.rewards = prevRewards;
       return { ok: false, storageFailed: true, error: '저장 오류로 상품을 등록하지 못했습니다.' };

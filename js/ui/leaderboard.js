@@ -733,6 +733,7 @@
             <button type="button" class="tab-btn ${tab === 'reports' ? 'active' : ''}" data-adm-tab="reports">📩 일일 리포트 (${dailyReports.length})</button>
             <button type="button" class="tab-btn ${tab === 'rewards' ? 'active' : ''}" data-adm-tab="rewards">🎁 보상 상품 (${admin.rewards.length})</button>
             <button type="button" class="tab-btn ${tab === 'redemptions' ? 'active' : ''}" data-adm-tab="redemptions">🔔 교환·알림 (${pendingCount})${unreadMsgs.length > 0 ? `<span class="adm-tab-dot">${unreadMsgs.length}</span>` : ''}</button>
+            <button type="button" class="tab-btn ${tab === 'cloud' ? 'active' : ''}" data-adm-tab="cloud">☁️ 자동 동기화</button>
             <button type="button" class="tab-btn ${tab === 'pin' ? 'active' : ''}" data-adm-tab="pin">🔐 관리자 비번</button>
           </div>
 
@@ -943,6 +944,56 @@
               `).join('')}
             </div>
           ` : ''}
+
+          ${tab === 'cloud' ? (() => {
+            const cs = app.cloudSync;
+            const info = cs ? cs.getStatusInfo() : { enabled: false, status: 'unconfigured', databaseURL: '', workspaceKey: 'dongyun-junho-main', lastSyncAt: null, lastError: '' };
+            const cfg = root.WordRecall.CloudSync ? root.WordRecall.CloudSync.loadCloudConfig() : info;
+            const statusText = !info.enabled
+              ? '🟡 미연결 — 아래에 무료 Firebase Realtime Database 주소를 입력하면 PC와 모든 학생 스마트폰이 실시간 자동 동기화됩니다.'
+              : (info.status === 'synced'
+                ? `🟢 자동 동기화 연결됨 · 최근 동기화: ${info.lastSyncAt ? new Date(info.lastSyncAt).toLocaleTimeString('ko-KR') : '방금'}`
+                : (info.status === 'offline' ? '✈️ 오프라인 상태 (인터넷 연결 시 자동 동기화)' : `⚠️ 상태: ${info.lastError || info.status}`));
+            return `
+              <div class="am-form">
+                <div class="am-info-note">
+                  <strong>☁️ Firebase Spark 무료 플랜 실시간 자동 동기화 (월 0원 · 카드 등록 불필요)</strong><br/>
+                  ${escHtml(statusText)}
+                </div>
+
+                <form id="form-adm-cloud-cfg" class="am-form">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-cloud-url">Firebase Realtime Database URL (또는 Firebase 설정 통째로 붙여넣기)</label>
+                    <input type="text" id="adm-cloud-url" class="text-input full-width" value="${escHtml(cfg.databaseURL || '')}" placeholder="예: https://내프로젝트-default-rtdb.asia-southeast1.firebasedatabase.app" />
+                  </div>
+                  <div class="two-col-mini">
+                    <div class="form-group">
+                      <label class="form-label" for="adm-cloud-ws">가족·학급 동기화 코드</label>
+                      <input type="text" id="adm-cloud-ws" class="text-input full-width" value="${escHtml(cfg.workspaceKey || 'dongyun-junho-main')}" placeholder="dongyun-junho-main" />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="adm-cloud-apikey">Firebase Web API Key (선택)</label>
+                      <input type="text" id="adm-cloud-apikey" class="text-input full-width" value="${escHtml(cfg.apiKey || '')}" placeholder="Anonymous Auth 사용 시 입력" />
+                    </div>
+                  </div>
+                  <div class="inline-actions" style="flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-adm-cloud-test">🔌 연결 테스트</button>
+                    <button type="submit" class="btn btn-primary btn-sm">💾 저장하고 지금 전체 동기화</button>
+                    ${info.enabled ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-adm-cloud-sync-now">🔄 지금 즉시 동기화</button>` : ''}
+                  </div>
+                </form>
+
+                <div class="pwa-os-card" style="margin-top:4px;">
+                  <strong>📖 1분 만에 무료 Firebase DB 주소 만드는 방법</strong>
+                  <ol>
+                    <li><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> 에 구글 계정으로 로그인 → <strong>프로젝트 추가</strong> (무료 Spark 요금제, 카드 불필요)</li>
+                    <li>왼쪽 메뉴 <strong>빌드 → Realtime Database → 데이터베이스 만들기</strong> (위치: 싱가포르 추천, 테스트 모드 시작)</li>
+                    <li>상단에 표시되는 <code>https://...firebasedatabase.app</code> 주소를 복사해 위 칸에 붙여넣고 저장하면 끝!</li>
+                  </ol>
+                </div>
+              </div>
+            `;
+          })() : ''}
 
           ${tab === 'pin' ? `
             <form id="form-admin-pin-change" class="am-form">
@@ -1210,6 +1261,63 @@
           }
           render();
         });
+      });
+
+      backdrop.querySelector('#btn-adm-cloud-test')?.addEventListener('click', async () => {
+        if (!app.cloudSync) return;
+        const databaseURL = backdrop.querySelector('#adm-cloud-url')?.value || '';
+        const workspaceKey = backdrop.querySelector('#adm-cloud-ws')?.value || 'dongyun-junho-main';
+        const apiKey = backdrop.querySelector('#adm-cloud-apikey')?.value || '';
+        showToast('🔌 Firebase 연결을 테스트하는 중...', 'info');
+        const res = await app.cloudSync.testConnection({ databaseURL, workspaceKey, apiKey });
+        if (!res.ok) {
+          errorMsg = res.error;
+          render();
+          return;
+        }
+        errorMsg = '';
+        showToast('✅ Firebase 연결 성공! [저장하고 지금 전체 동기화]를 눌러 시작하세요.', 'success');
+        render();
+      });
+
+      backdrop.querySelector('#form-adm-cloud-cfg')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!app.cloudSync) return;
+        const databaseURL = backdrop.querySelector('#adm-cloud-url')?.value || '';
+        const workspaceKey = backdrop.querySelector('#adm-cloud-ws')?.value || 'dongyun-junho-main';
+        const apiKey = backdrop.querySelector('#adm-cloud-apikey')?.value || '';
+        const saveRes = app.cloudSync.updateConfig({ enabled: Boolean(databaseURL.trim()), databaseURL, workspaceKey, apiKey });
+        if (!saveRes.ok) { errorMsg = saveRes.error; render(); return; }
+        if (app.cloudSync.isEnabled()) {
+          app.cloudSync.pendingRegistry = true;
+          for (const st of app.registry.students || []) app.cloudSync.pendingStudentIds.add(st.id);
+          await app.cloudSync.flushPendingPushes();
+          await app.cloudSync.pullAll({ timeoutMs: 5000 });
+          app.cloudSync.startAutoSync();
+          showToast('☁️ Firebase 자동 동기화가 활성화되고 전체 데이터를 동기화했습니다!', 'success');
+        } else {
+          app.cloudSync.stopAutoSync();
+          showToast('클라우드 동기화를 비활성화했습니다.', 'info');
+        }
+        errorMsg = '';
+        app.updateHud();
+        render();
+      });
+
+      backdrop.querySelector('#btn-adm-cloud-sync-now')?.addEventListener('click', async () => {
+        if (!app.cloudSync || !app.cloudSync.isEnabled()) return;
+        showToast('🔄 클라우드와 양방향 동기화 중...', 'info');
+        app.cloudSync.pendingRegistry = true;
+        if (app.registry.activeStudentId) app.cloudSync.pendingStudentIds.add(app.registry.activeStudentId);
+        await app.cloudSync.flushPendingPushes();
+        const res = await app.cloudSync.pullAll({ timeoutMs: 5000 });
+        if (res && res.ok) {
+          showToast('✅ PC·스마트폰 최신 데이터로 동기화 완료!', 'success');
+          app.updateHud();
+        } else {
+          errorMsg = (res && res.error) || '동기화에 실패했습니다.';
+        }
+        render();
       });
 
       backdrop.querySelector('#form-admin-pin-change')?.addEventListener('submit', (e) => {

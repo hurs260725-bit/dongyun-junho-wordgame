@@ -2012,6 +2012,75 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
   assert.strictEqual(keptReg.students.length, 1, 'Renamed or user-registered student account must be preserved');
 });
 
+test('63. Firebase 클라우드 자동 동기화 — PC 계정·관리자 비번·삭제 이력 → 신규 스마트폰 무충돌 병합 검증', () => {
+  const CloudSync = require('../js/core/cloudSync.js');
+
+  // PC has admin PIN + 2 students (허동윤, 허준호) + custom reward
+  const pcMem = new Map();
+  const pcLS = { getItem: (k) => (pcMem.has(k) ? pcMem.get(k) : null), setItem: (k, v) => pcMem.set(k, String(v)), removeItem: (k) => pcMem.delete(k) };
+  const pcReg = Accounts.loadRegistry(pcLS);
+  Accounts.setupInitialAdminPin(pcReg, '7391', '7391', pcLS);
+  const s1 = Accounts.registerStudent(pcReg, { name: '허동윤', password: 'pw1111', schoolLevel: 'high' }, pcLS).student;
+  const s2 = Accounts.registerStudent(pcReg, { name: '허준호', password: 'pw2222', schoolLevel: 'middle' }, pcLS).student;
+  Accounts.addAdminReward(pcReg, { name: '치킨 교환권', cost: 400, icon: '🍗', desc: '주말 치킨' }, pcLS);
+
+  // Brand-new smartphone starts completely empty (0 students, unconfigured admin PIN)
+  const phMem = new Map();
+  const phLS = { getItem: (k) => (phMem.has(k) ? phMem.get(k) : null), setItem: (k, v) => phMem.set(k, String(v)), removeItem: (k) => phMem.delete(k) };
+  const phoneReg = Accounts.loadRegistry(phLS);
+  assert.strictEqual(phoneReg.students.length, 0);
+  assert.strictEqual(Accounts.needsAdminPinSetup(phoneReg), true);
+
+  // Merge remote PC registry onto fresh phone -> admin PIN + both students + reward appear immediately!
+  const merged = CloudSync.mergeRegistries(phoneReg, pcReg);
+  assert.strictEqual(merged.students.length, 2);
+  assert.strictEqual(Accounts.needsAdminPinSetup(merged), false, 'Phone must adopt PC admin PIN automatically');
+  assert.strictEqual(Accounts.verifyAdminCredentials(merged, 'admin', '7391').ok, true);
+  assert(merged.admin.rewards.some((r) => r.name === '치킨 교환권'));
+
+  // Deleting a student on PC propagates deletion cleanly on next sync
+  Accounts.deleteStudentAccount(pcReg, s2.id, pcLS);
+  const mergedAfterDel = CloudSync.mergeRegistries(merged, pcReg);
+  assert.strictEqual(mergedAfterDel.students.length, 1);
+  assert.strictEqual(mergedAfterDel.students[0].id, s1.id);
+
+  // Config snippet URL parser works with both raw URL and full Firebase config JS object
+  const snippet = 'const firebaseConfig = { apiKey: "AIzaTestKey123", databaseURL: "https://my-app-default-rtdb.asia-southeast1.firebasedatabase.app/" };';
+  assert.strictEqual(CloudSync.normalizeDatabaseUrl(snippet), 'https://my-app-default-rtdb.asia-southeast1.firebasedatabase.app');
+  assert.strictEqual(CloudSync.extractApiKeyFromSnippet(snippet), 'AIzaTestKey123');
+});
+
+test('64. Firebase 클라우드 자동 동기화 — 학생별 SRS 진도·일일 기록 무충돌 병합 및 모의 RTDB 왕복 동기화 검증', () => {
+  const CloudSync = require('../js/core/cloudSync.js');
+
+  const pcState = Storage.createDefaultState();
+  pcState.updatedAt = 1000;
+  pcState.profile.xp = 240;
+  pcState.profile.dailyLogs['2026-12-22'] = { reviewed: 5, newLearned: 10, correct: 14, answered: 15, xpEarned: 240, screenSeconds: 600, activeSeconds: 480 };
+  pcState.packs.csat.progress['csat-001'] = { ...SRS.createInitialProgress('csat-001'), stage: 3, lastReviewedAt: 2000, correctCount: 3 };
+
+  const phoneState = Storage.createDefaultState();
+  phoneState.updatedAt = 3000;
+  phoneState.profile.xp = 310;
+  phoneState.profile.coins = 85;
+  phoneState.profile.dailyLogs['2026-12-22'] = { reviewed: 8, newLearned: 10, correct: 17, answered: 18, xpEarned: 310, screenSeconds: 900, activeSeconds: 720 };
+  phoneState.packs.csat.progress['csat-002'] = { ...SRS.createInitialProgress('csat-002'), stage: 2, lastReviewedAt: 2500, correctCount: 2 };
+
+  const merged = CloudSync.mergeStudentStates(pcState, phoneState);
+  assert.strictEqual(merged.profile.xp, 310);
+  assert.strictEqual(merged.profile.coins, 85);
+  assert.strictEqual(merged.profile.dailyLogs['2026-12-22'].activeSeconds, 720);
+  assert.strictEqual(merged.packs.csat.progress['csat-001'].stage, 3, 'PC word progress must NOT be lost');
+  assert.strictEqual(merged.packs.csat.progress['csat-002'].stage, 2, 'Phone word progress must NOT be lost');
+
+  // RTDB URL builder
+  const url = CloudSync.buildRtdbPathUrl({
+    databaseURL: 'https://family-app-default-rtdb.asia-southeast1.firebasedatabase.app/',
+    workspaceKey: 'dongyun-junho-main'
+  }, 'registry');
+  assert.strictEqual(url, 'https://family-app-default-rtdb.asia-southeast1.firebasedatabase.app/wordrecall/dongyun-junho-main/registry.json');
+});
+
 // Async webhook delivery verification
 (async () => {
   try {

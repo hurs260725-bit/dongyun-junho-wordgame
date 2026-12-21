@@ -24,6 +24,10 @@
       this.deferredInstallPrompt = null;
       this.lastSaveErrorAt = 0;
       this.studyTimer = new root.WordRecall.StudyTimer.StudyTimerTracker(this);
+      this.cloudSync = root.WordRecall.CloudSync
+        ? new root.WordRecall.CloudSync.CloudSyncManager(this)
+        : null;
+      this._suppressCloudHook = false;
     }
 
     getLivePublicUrl() {
@@ -270,8 +274,63 @@
       }
     }
 
-    init() {
-      this.ensureDaily();
+    initCloudSyncHooks() {
+      if (!this.cloudSync) return;
+      root.WordRecall._onLocalRegistrySaved = () => {
+        if (this._suppressCloudHook || !this.cloudSync || !this.cloudSync.isEnabled()) return;
+        this.cloudSync.schedulePushRegistry();
+      };
+      root.WordRecall._onLocalStudentStateSaved = (studentId) => {
+        if (this._suppressCloudHook || !this.cloudSync || !this.cloudSync.isEnabled() || !studentId) return;
+        this.cloudSync.schedulePushStudentState(studentId);
+      };
+      this.cloudSync.onStatusChange((info) => {
+        this.updateCloudSyncBadge(info);
+      });
+      this.updateCloudSyncBadge(this.cloudSync.getStatusInfo());
+    }
+
+    updateCloudSyncBadge(info) {
+      const el = document.getElementById('sidebar-cloud-status');
+      if (!el || !info) return;
+      if (!info.enabled) {
+        el.textContent = '☁️ 클라우드 동기화 미연결 (관리자에서 설정)';
+        el.className = 'sidebar-cloud-pill is-off';
+      } else if (info.status === 'synced') {
+        el.textContent = '🟢 Firebase 자동 동기화 연결됨';
+        el.className = 'sidebar-cloud-pill is-ok';
+      } else if (info.status === 'syncing' || info.status === 'connecting') {
+        el.textContent = '🔄 클라우드 자동 동기화 중...';
+        el.className = 'sidebar-cloud-pill is-syncing';
+      } else if (info.status === 'offline') {
+        el.textContent = '✈️ 오프라인 모드 (연결 시 자동 동기화)';
+        el.className = 'sidebar-cloud-pill is-off';
+      } else {
+        el.textContent = '⚠️ 클라우드 동기화 오류 (관리자 확인)';
+        el.className = 'sidebar-cloud-pill is-err';
+      }
+    }
+
+    onCloudDataUpdated() {
+      this.updateHud();
+      if (this.currentView === 'session') return; // Never disrupt active quiz/game
+      const lockOverlay = document.getElementById('student-lock-overlay');
+      if (lockOverlay && this.isLocked) {
+        // Refresh lock screen cleanly ONLY when user isn't currently typing inside an input
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT') {
+          root.WordRecall.Leaderboard.openLockScreenOverlay(this);
+        }
+        return;
+      }
+      const main = document.getElementById('main-content');
+      if (!main) return;
+      if (this.currentView === 'leaderboard') this.leaderboardCtrl.render(main);
+      else if (this.currentView === 'dashboard') this.renderDashboard(main);
+    }
+
+    async init() {
+      this.initCloudSyncHooks();
       this.bindShellEvents();
       this.initPwaMobileSupport();
       if (root.WordRecall.UI && typeof root.WordRecall.UI.initHoverDictionary === 'function') {
@@ -280,6 +339,23 @@
           (text) => root.WordRecall.Speech.speak(text, this.state.settings.ttsRate)
         );
       }
+
+      // If Firebase Cloud Auto-Sync is configured, pull latest accounts & admin PIN before showing lock screen!
+      if (this.cloudSync && this.cloudSync.isEnabled()) {
+        this._suppressCloudHook = true;
+        try {
+          await this.cloudSync.pullAll({ timeoutMs: 2800 });
+        } catch (_) {} finally {
+          this._suppressCloudHook = false;
+        }
+        this.isLocked = Boolean(this.registry.sessionLocked) || !this.registry.students || this.registry.students.length === 0;
+        if (this.registry.activeStudentId) {
+          this.state = root.WordRecall.Accounts.loadStudentState(this.registry.activeStudentId);
+        }
+        this.cloudSync.startAutoSync();
+      }
+
+      this.ensureDaily();
       this.studyTimer.start();
       this.updateHud();
       this.navigate('dashboard');

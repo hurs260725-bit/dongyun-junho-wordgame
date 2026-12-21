@@ -8,11 +8,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="동윤준호단어" />
-  <title>동윤준호 단어게임 — v3.6</title>
+  <title>동윤준호 단어게임 — v4.0</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="styles/main.css?v=27" />
+  <link rel="stylesheet" href="styles/main.css?v=30" />
 </head>
 <body>
   <div class="app-layout">
@@ -24,7 +24,7 @@
           <div class="brand-name">동윤준호 단어게임</div>
           <div class="brand-sub-row">
             <span class="brand-sub">기억 회수 작전</span>
-            <span class="brand-version-badge" title="업데이트 버전">v3.6</span>
+            <span class="brand-version-badge" title="업데이트 버전">v4.0</span>
           </div>
         </div>
       </div>
@@ -89,11 +89,12 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div id="sidebar-cloud-status" class="sidebar-cloud-pill is-off">☁️ 클라우드 동기화 준비됨</div>
         <button type="button" class="btn btn-secondary btn-xs full-width sidebar-install-btn" id="btn-sidebar-install" style="margin-bottom:10px;">📱 스마트폰 앱 설치 안내</button>
         <div class="srs-legend">
           <div class="sidebar-label">간격 복습 주기</div>
           <div class="srs-chain">10분 → 1일 → 3일 → 7일 → 14일 → 30일 → 졸업</div>
-          <div class="sidebar-ver-meta">동윤준호 단어게임 · Update v3.6 Mobile PWA</div>
+          <div class="sidebar-ver-meta">동윤준호 단어게임 · Update v4.0 Cloud Sync</div>
         </div>
       </div>
     </aside>
@@ -106,7 +107,7 @@
           <span class="mah-mark">DJ</span>
           <div class="mah-title-col">
             <strong>동윤준호 단어게임</strong>
-            <span class="mah-ver" title="누르면 최신 버전 새로고침">v3.6</span>
+            <span class="mah-ver" title="누르면 최신 버전 새로고침">v4.0</span>
           </div>
         </div>
         <div class="mah-actions">
@@ -189,7 +190,8 @@
   <script src="js/core/daily.js?v=23"></script>
   <script src="js/core/speech.js?v=23"></script>
   <script src="js/core/studyTimer.js?v=23"></script>
-  <script src="js/core/accounts.js?v=29"></script>
+  <script src="js/core/accounts.js?v=30"></script>
+  <script src="js/core/cloudSync.js?v=30"></script>
   <script src="js/ui/mascots.js?v=23"></script>
   <script src="js/ui/wordVisuals.js?v=23"></script>
   <script src="js/ui/components.js?v=25"></script>
@@ -199,7 +201,7 @@
   <script src="js/ui/diagnostic.js?v=23"></script>
   <script src="js/ui/library.js?v=24"></script>
   <script src="js/ui/stats.js?v=23"></script>
-  <script src="js/ui/leaderboard.js?v=27"></script>
-  <script src="js/app.js?v=29"></script>
+  <script src="js/ui/leaderboard.js?v=30"></script>
+  <script src="js/app.js?v=30"></script>
 </body>
 </html>

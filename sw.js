@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dongyun-junho-wordgame-v3-6';
+const CACHE_NAME = 'dongyun-junho-wordgame-v4-0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const APP_SHELL = [
   './js/core/speech.js',
   './js/core/studyTimer.js',
   './js/core/accounts.js',
+  './js/core/cloudSync.js',
   './js/ui/mascots.js',
   './js/ui/wordVisuals.js',
   './js/ui/components.js',
