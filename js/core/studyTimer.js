@@ -88,12 +88,13 @@
    */
   function computeRandomPopupPosition(viewportW, viewportH, rng) {
     const rand = typeof rng === 'function' ? rng : Math.random;
-    const w = Math.max(360, Number(viewportW) || 1280);
+    const w = Math.max(320, Number(viewportW) || 1280);
     const h = Math.max(480, Number(viewportH) || 800);
-    const minLeft = Math.min(260, Math.round(w * 0.18));
-    const maxLeft = Math.max(minLeft + 40, w - 310);
-    const minTop = 92;
-    const maxTop = Math.max(minTop + 40, h - 120);
+    const isMobile = w <= 640;
+    const minLeft = isMobile ? 12 : Math.min(260, Math.round(w * 0.18));
+    const maxLeft = isMobile ? Math.max(12, w - 256) : Math.max(minLeft + 40, w - 310);
+    const minTop = isMobile ? 76 : 92;
+    const maxTop = isMobile ? Math.max(minTop + 40, h - 156) : Math.max(minTop + 40, h - 120);
     return {
       left: Math.round(minLeft + rand() * (maxLeft - minLeft)),
       top: Math.round(minTop + rand() * (maxTop - minTop))

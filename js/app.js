@@ -21,8 +21,126 @@
       this.lastStandaloneBonusId = null;
       this.isLocked = Boolean(this.registry.sessionLocked);
       this.isAdminSession = false; // Disabled while logged in as a student account (enabled only after Admin PIN login)
+      this.deferredInstallPrompt = null;
       this.lastSaveErrorAt = 0;
       this.studyTimer = new root.WordRecall.StudyTimer.StudyTimerTracker(this);
+    }
+
+    initPwaMobileSupport() {
+      // 1. Register Offline Service Worker on http(s) origins (works on GitHub Pages & localhost!)
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      // 2. Capture Android/Chrome native install prompt
+      const isStandalone = Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true
+      );
+      if (isStandalone) {
+        document.getElementById('btn-mobile-install')?.classList.add('hidden');
+        document.getElementById('btn-sidebar-install')?.classList.add('hidden');
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this.deferredInstallPrompt = e;
+        const mBtn = document.getElementById('btn-mobile-install');
+        if (mBtn) {
+          mBtn.classList.remove('hidden');
+          mBtn.textContent = '📲 앱 설치';
+        }
+      });
+
+      window.addEventListener('appinstalled', () => {
+        this.deferredInstallPrompt = null;
+        document.getElementById('btn-mobile-install')?.classList.add('hidden');
+        document.getElementById('btn-sidebar-install')?.classList.add('hidden');
+        root.WordRecall.UI.showToast('🎉 스마트폰 홈 화면에 [동윤준호 단어게임] 앱이 설치되었습니다!', 'success');
+      });
+
+      const handleInstallClick = async () => {
+        if (this.deferredInstallPrompt) {
+          try {
+            await this.deferredInstallPrompt.prompt();
+            const choice = await this.deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              this.deferredInstallPrompt = null;
+            }
+            return;
+          } catch (_) {
+            // Fallback cleanly to visual install guide modal if native prompt unavailable
+          }
+        }
+        this.openMobileInstallGuideModal();
+      };
+
+      document.getElementById('btn-mobile-install')?.addEventListener('click', handleInstallClick);
+      document.getElementById('btn-sidebar-install')?.addEventListener('click', handleInstallClick);
+    }
+
+    openMobileInstallGuideModal() {
+      const existing = document.getElementById('pwa-install-modal');
+      if (existing) existing.remove();
+      const { escHtml, showToast } = root.WordRecall.UI;
+      const liveUrl = /^https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(window.location.href)
+        ? window.location.href.split('?')[0]
+        : 'https://hurs260725-bit.github.io/dongyun-junho-wordgame/';
+
+      const backdrop = document.createElement('div');
+      backdrop.id = 'pwa-install-modal';
+      backdrop.className = 'modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="account-modal pwa-guide-modal" role="dialog" aria-modal="true" aria-label="스마트폰 앱 설치 안내">
+          <div class="am-header">
+            <h3>📱 스마트폰 앱으로 설치하기 (무료 · 오프라인 지원)</h3>
+            <button type="button" class="icon-btn" id="btn-pwa-close" aria-label="닫기">✕</button>
+          </div>
+          <div class="pwa-url-card">
+            <span class="pwa-url-label">스마트폰에서 열 주소 (카카오톡으로 보내서 클릭!)</span>
+            <div class="pwa-url-row">
+              <code id="pwa-live-url">${escHtml(liveUrl)}</code>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-pwa-copy-url">📋 주소 복사</button>
+            </div>
+          </div>
+          <div class="pwa-steps-grid">
+            <div class="pwa-os-card">
+              <strong>🤖 안드로이드 (갤럭시 · 크롬 / 삼성 인터넷)</strong>
+              <ol>
+                <li>스마트폰에서 위 주소를 엽니다.</li>
+                <li>우측 상단 <strong>메뉴(⋮)</strong> 또는 상단 <strong>[📲 앱 설치]</strong> 버튼을 누릅니다.</li>
+                <li><strong>"앱 설치"</strong> 또는 <strong>"홈 화면에 추가"</strong>를 누르면 바탕화면에 앱 아이콘이 생성됩니다!</li>
+              </ol>
+            </div>
+            <div class="pwa-os-card">
+              <strong>🍎 아이폰 / 아이패드 (Safari)</strong>
+              <ol>
+                <li>Safari 브라우저에서 위 주소를 엽니다.</li>
+                <li>화면 아래쪽 <strong>공유 버튼(⬆️)</strong>을 누릅니다.</li>
+                <li><strong>"홈 화면에 추가" → "추가"</strong>를 누르면 일반 앱처럼 전체 화면으로 실행됩니다!</li>
+              </ol>
+            </div>
+          </div>
+          <div class="am-info-note" style="margin-top:10px;">
+            ✈️ 한 번 설치하면 오프라인 캐시(Service Worker)가 자동 작동해 <strong>와이파이 없는 지하철·비행기에서도 단어 복습·독해·듣기 공부</strong>가 가능합니다!
+          </div>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      const close = () => backdrop.remove();
+      backdrop.querySelector('#btn-pwa-close')?.addEventListener('click', close);
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+      backdrop.querySelector('#btn-pwa-copy-url')?.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(liveUrl);
+          }
+          showToast('📋 스마트폰 접속 주소를 복사했습니다! 카카오톡에 붙여넣어 보내세요.', 'success');
+        } catch (_) {
+          showToast('위 주소를 직접 복사해 주세요.', 'info');
+        }
+      });
     }
 
     isAdminMode() {
@@ -45,6 +163,7 @@
     init() {
       this.ensureDaily();
       this.bindShellEvents();
+      this.initPwaMobileSupport();
       if (root.WordRecall.UI && typeof root.WordRecall.UI.initHoverDictionary === 'function') {
         root.WordRecall.UI.initHoverDictionary(
           () => this.getActiveWords(),

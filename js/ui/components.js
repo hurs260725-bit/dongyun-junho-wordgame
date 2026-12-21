@@ -421,10 +421,15 @@
 
     window.addEventListener('scroll', hidePopover, true);
     document.addEventListener('click', (e) => {
+      const onToken = e.target && e.target.closest ? e.target.closest('.dict-token') : null;
+      if (onToken) {
+        // Smartphone/touch support: tapping any word/idiom shows dictionary popover right away!
+        showForToken(onToken);
+        return;
+      }
       if (!activeToken && !popover.classList.contains('visible')) return;
       const insidePopover = popover.contains(e.target);
-      const onToken = e.target && e.target.closest ? e.target.closest('.dict-token') : null;
-      if (!insidePopover && !onToken) {
+      if (!insidePopover) {
         hidePopover();
       }
     }, true);
