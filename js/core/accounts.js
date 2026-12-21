@@ -207,30 +207,11 @@
     };
   }
 
-  function isUntouchedDefaultPlaceholder(student, storageObj) {
+  function isUntouchedDefaultPlaceholder(student) {
     if (!student) return false;
     if (student.id !== 'student-default') return false;
     if (student.name !== '예비고1 학생') return false;
     if (student.passwordConfigured || student.passwordHash) return false;
-    const state = loadStudentState(student.id, storageObj);
-    if (!state) return true;
-    const profile = state.profile || {};
-    const stats = profile.stats || {};
-    if ((profile.xp || 0) > 0) return false;
-    if ((stats.totalAnswered || 0) > 0) return false;
-    if (profile.dailyLogs && Object.values(profile.dailyLogs).some((d) =>
-      (d && ((d.answered || 0) > 0 || (d.diagnosticCount || 0) > 0 || (d.newStudyCards || 0) > 0 || (d.activeSeconds || 0) > 0))
-    )) {
-      return false;
-    }
-    const packs = state.packs || {};
-    for (const pk of Object.values(packs)) {
-      if (!pk) continue;
-      if (Array.isArray(pk.customWords) && pk.customWords.length > 0) return false;
-      if (pk.progress && Object.values(pk.progress).some((p) => p && ((p.stage || 0) > 0 || (p.correctCount || 0) > 0 || (p.wrongCount || 0) > 0))) {
-        return false;
-      }
-    }
     return true;
   }
 
@@ -301,14 +282,15 @@
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.students)) {
           ensureRegistryFields(parsed);
-          // Automatically prune untouched legacy placeholder '예비고1 학생' so fresh devices never show an unwanted default user
+          // Automatically prune auto-seeded placeholder '예비고1 학생' (no password configured)
           const beforeLen = parsed.students.length;
-          const pruned = parsed.students.filter((s) => !isUntouchedDefaultPlaceholder(s, ls));
+          const pruned = parsed.students.filter((s) => !isUntouchedDefaultPlaceholder(s));
           if (pruned.length !== beforeLen) {
             parsed.students = pruned;
             try {
               if (typeof ls.removeItem === 'function') {
                 ls.removeItem(getStudentStateKey('student-default'));
+                ls.removeItem(LEGACY_STATE_KEY);
               }
             } catch (_) {}
             if (parsed.students.length === 0) {

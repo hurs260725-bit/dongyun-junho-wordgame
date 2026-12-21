@@ -1957,7 +1957,7 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
   assert.strictEqual(freshReg.activeStudentId, null);
   assert.strictEqual(freshReg.sessionLocked, true);
 
-  // 2) Existing phone that already had untouched ghost '예비고1 학생' -> auto-pruned on load!
+  // 2) Existing phone that had auto-generated '예비고1 학생' (even with brief 10 XP preview clicks) -> auto-pruned on load!
   const memGhost = new Map();
   const ghostLS = {
     getItem: (k) => (memGhost.has(k) ? memGhost.get(k) : null),
@@ -1977,12 +1977,15 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
       passwordConfigured: false
     }]
   }));
+  const previewState = Storage.createDefaultState();
+  previewState.profile.xp = 10;
+  Accounts.saveStudentState('student-default', previewState, ghostLS);
   const cleanedReg = Accounts.loadRegistry(ghostLS);
-  assert.strictEqual(cleanedReg.students.length, 0, 'Untouched placeholder 예비고1 학생 must be auto-pruned');
+  assert.strictEqual(cleanedReg.students.length, 0, 'Unconfigured placeholder 예비고1 학생 must be auto-pruned even after brief preview clicks');
   assert.strictEqual(cleanedReg.activeStudentId, null);
   assert.strictEqual(cleanedReg.sessionLocked, true);
 
-  // 3) Safety check: if a legacy student-default actually has real study XP, NEVER delete it!
+  // 3) Safety check: if a user explicitly configured a password or renamed the account, NEVER delete it!
   const memReal = new Map();
   const realLS = {
     getItem: (k) => (memReal.has(k) ? memReal.get(k) : null),
@@ -1997,16 +2000,16 @@ test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등�
       name: '예비고1 학생',
       avatar: '🦊',
       schoolLevel: 'high',
-      salt: null,
-      passwordHash: null,
-      passwordConfigured: false
+      salt: 'custom_salt',
+      passwordHash: 'hash_abc',
+      passwordConfigured: true
     }]
   }));
   const realState = Storage.createDefaultState();
   realState.profile.xp = 350;
   Accounts.saveStudentState('student-default', realState, realLS);
   const keptReg = Accounts.loadRegistry(realLS);
-  assert.strictEqual(keptReg.students.length, 1, 'Student with real saved study progress must be preserved');
+  assert.strictEqual(keptReg.students.length, 1, 'Explicitly password-configured account must be preserved');
 });
 
 // Async webhook delivery verification
