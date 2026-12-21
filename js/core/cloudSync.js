@@ -11,7 +11,7 @@
    * progress without any manual file transfer or per-phone setup!
    */
   const BUILTIN_FIREBASE_CONFIG = {
-    databaseURL: '',
+    databaseURL: 'https://dongyun-wordgame-default-rtdb.asia-southeast1.firebasedatabase.app',
     apiKey: '',
     workspaceKey: 'dongyun-junho-main'
   };

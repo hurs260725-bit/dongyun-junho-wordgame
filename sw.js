@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dongyun-junho-wordgame-v4-0';
+const CACHE_NAME = 'dongyun-junho-wordgame-v4-1';
 const APP_SHELL = [
   './',
   './index.html',
