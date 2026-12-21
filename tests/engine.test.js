@@ -1904,6 +1904,34 @@ test('60. 전체 학생 + 관리자 설정 통합 백업/복원(exportWorkspaceB
   assert.strictEqual(restoredSt1.profile.coins, 140);
 });
 
+test('61. 카카오톡·인앱 브라우저 감지 및 외부 브라우저(크롬·Safari) 원클릭 이동 URL 생성 검증', () => {
+  const UI = require('../js/ui/components.js');
+  const liveUrl = 'https://hurs260725-bit.github.io/dongyun-junho-wordgame/';
+
+  const kakaoAndroidUa = 'Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 KAKAOTALK 10.6.0';
+  const kakaoEnv = UI.detectInAppBrowser(kakaoAndroidUa);
+  assert.strictEqual(kakaoEnv.isInApp, true);
+  assert.strictEqual(kakaoEnv.isKakaoTalk, true);
+  assert.strictEqual(kakaoEnv.isAndroid, true);
+  assert.strictEqual(kakaoEnv.appName, '카카오톡');
+  assert.strictEqual(
+    UI.buildExternalBrowserUrl(liveUrl, kakaoAndroidUa),
+    'kakaotalk://web/openExternal?url=' + encodeURIComponent(liveUrl)
+  );
+
+  const naverAndroidUa = 'Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 NAVER(inapp; search; 1000; 12.6.0)';
+  const naverEnv = UI.detectInAppBrowser(naverAndroidUa);
+  assert.strictEqual(naverEnv.isInApp, true);
+  assert.strictEqual(naverEnv.appName, '네이버 앱');
+  const naverIntent = UI.buildExternalBrowserUrl(liveUrl, naverAndroidUa);
+  assert(naverIntent && naverIntent.startsWith('intent://hurs260725-bit.github.io/dongyun-junho-wordgame/#Intent;scheme=https;package=com.android.chrome;'));
+
+  const normalChromeUa = 'Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+  const chromeEnv = UI.detectInAppBrowser(normalChromeUa);
+  assert.strictEqual(chromeEnv.isInApp, false);
+  assert.strictEqual(UI.buildExternalBrowserUrl(liveUrl, normalChromeUa), null);
+});
+
 // Async webhook delivery verification
 (async () => {
   try {

@@ -26,7 +26,27 @@
       this.studyTimer = new root.WordRecall.StudyTimer.StudyTimerTracker(this);
     }
 
+    getLivePublicUrl() {
+      return /^https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(window.location.href)
+        ? window.location.href.split('#')[0]
+        : 'https://hurs260725-bit.github.io/dongyun-junho-wordgame/';
+    }
+
+    launchExternalBrowserFromInApp() {
+      const UI = root.WordRecall.UI;
+      const liveUrl = this.getLivePublicUrl();
+      const extUrl = UI.buildExternalBrowserUrl(liveUrl);
+      if (extUrl) {
+        window.location.href = extUrl;
+        return true;
+      }
+      return false;
+    }
+
     initPwaMobileSupport() {
+      const UI = root.WordRecall.UI;
+      const env = UI.detectInAppBrowser();
+
       // 1. Register Offline Service Worker on http(s) origins (works on GitHub Pages & localhost!)
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -40,6 +60,39 @@
       if (isStandalone) {
         document.getElementById('btn-mobile-install')?.classList.add('hidden');
         document.getElementById('btn-sidebar-install')?.classList.add('hidden');
+      }
+
+      // 3. In-app browser (KakaoTalk / Naver / Instagram) smart external-browser strip
+      if (env.isInApp && !isStandalone) {
+        const mobileHeader = document.querySelector('.mobile-app-header');
+        if (mobileHeader && !document.getElementById('inapp-escape-banner')) {
+          const banner = document.createElement('div');
+          banner.id = 'inapp-escape-banner';
+          banner.className = 'inapp-escape-banner';
+          const extUrl = UI.buildExternalBrowserUrl(this.getLivePublicUrl());
+          banner.innerHTML = `
+            <div class="ieb-text">
+              <strong>💬 ${UI.escHtml(env.appName || '인앱')} 브라우저에서는 앱 설치가 제한됩니다</strong>
+              <span>크롬·삼성 인터넷(또는 Safari)으로 열면 바로 설치할 수 있어요.</span>
+            </div>
+            <div class="ieb-actions">
+              ${extUrl
+                ? `<button type="button" class="btn btn-primary btn-xs" id="btn-inapp-open-ext">🌐 외부 브라우저로 열기</button>`
+                : `<button type="button" class="btn btn-primary btn-xs" id="btn-inapp-open-guide">📲 설치 방법 보기</button>`}
+              <button type="button" class="ieb-close" id="btn-inapp-close" aria-label="배너 닫기">✕</button>
+            </div>
+          `;
+          mobileHeader.insertAdjacentElement('afterend', banner);
+          banner.querySelector('#btn-inapp-open-ext')?.addEventListener('click', () => {
+            this.launchExternalBrowserFromInApp();
+          });
+          banner.querySelector('#btn-inapp-open-guide')?.addEventListener('click', () => {
+            this.openMobileInstallGuideModal();
+          });
+          banner.querySelector('#btn-inapp-close')?.addEventListener('click', () => {
+            banner.remove();
+          });
+        }
       }
 
       window.addEventListener('beforeinstallprompt', (e) => {
@@ -82,10 +135,28 @@
     openMobileInstallGuideModal() {
       const existing = document.getElementById('pwa-install-modal');
       if (existing) existing.remove();
-      const { escHtml, showToast } = root.WordRecall.UI;
-      const liveUrl = /^https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(window.location.href)
-        ? window.location.href.split('?')[0]
-        : 'https://hurs260725-bit.github.io/dongyun-junho-wordgame/';
+      const { escHtml, showToast, detectInAppBrowser, buildExternalBrowserUrl } = root.WordRecall.UI;
+      const liveUrl = this.getLivePublicUrl();
+      const env = detectInAppBrowser();
+      const externalUrl = buildExternalBrowserUrl(liveUrl);
+
+      const inAppNoticeHtml = env.isInApp
+        ? `
+          <div class="pwa-inapp-alert">
+            <div class="pia-head">⚠️ 현재 <strong>${escHtml(env.appName || '인앱')} 내부 화면</strong>이라 앱 설치가 차단되어 있어요!</div>
+            <p class="pia-desc">
+              ${escHtml(env.appName || '메신저')} 안에서 링크를 열면 임시 브라우저로 실행되어 설치 창이 뜨지 않습니다.<br/>
+              아래 파란 버튼을 눌러 <strong>크롬·삼성 인터넷(또는 Safari)</strong>으로 이동한 뒤 <strong>[📲 앱 설치]</strong>를 누르면 바로 설치됩니다!
+            </p>
+            ${externalUrl
+              ? `<button type="button" class="btn btn-primary full-width pia-launch-btn" id="btn-pwa-open-external">🌐 외부 브라우저(크롬·삼성·Safari)로 바로 열기 →</button>`
+              : ''}
+            <div class="pia-manual-tip">
+              💡 버튼이 열리지 않으면 화면 <strong>오른쪽 맨 아래 점 3개(⋮)</strong> → <strong>"다른 브라우저로 열기"</strong>를 눌러주세요!
+            </div>
+          </div>
+        `
+        : '';
 
       const backdrop = document.createElement('div');
       backdrop.id = 'pwa-install-modal';
@@ -96,8 +167,9 @@
             <h3>📱 스마트폰 앱으로 설치하기 (무료 · 오프라인 지원)</h3>
             <button type="button" class="icon-btn" id="btn-pwa-close" aria-label="닫기">✕</button>
           </div>
+          ${inAppNoticeHtml}
           <div class="pwa-url-card">
-            <span class="pwa-url-label">스마트폰에서 열 주소 (카카오톡으로 보내서 클릭!)</span>
+            <span class="pwa-url-label">스마트폰 접속 주소 (크롬·삼성 인터넷·Safari에서 열기)</span>
             <div class="pwa-url-row">
               <code id="pwa-live-url">${escHtml(liveUrl)}</code>
               <button type="button" class="btn btn-primary btn-xs" id="btn-pwa-copy-url">📋 주소 복사</button>
@@ -107,16 +179,16 @@
             <div class="pwa-os-card">
               <strong>🤖 안드로이드 (갤럭시 · 크롬 / 삼성 인터넷)</strong>
               <ol>
-                <li>스마트폰에서 위 주소를 엽니다.</li>
-                <li>우측 상단 <strong>메뉴(⋮)</strong> 또는 상단 <strong>[📲 앱 설치]</strong> 버튼을 누릅니다.</li>
+                <li><strong>카카오톡에서 열었다면</strong> 먼저 우측 하단 <strong>⋮ → "다른 브라우저로 열기"</strong>로 크롬/삼성 인터넷을 엽니다.</li>
+                <li>열린 화면에서 상단 <strong>[📲 앱 설치]</strong> 버튼 또는 브라우저 메뉴(⋮ / ≡)를 누릅니다.</li>
                 <li><strong>"앱 설치"</strong> 또는 <strong>"홈 화면에 추가"</strong>를 누르면 바탕화면에 앱 아이콘이 생성됩니다!</li>
               </ol>
             </div>
             <div class="pwa-os-card">
               <strong>🍎 아이폰 / 아이패드 (Safari)</strong>
               <ol>
-                <li>Safari 브라우저에서 위 주소를 엽니다.</li>
-                <li>화면 아래쪽 <strong>공유 버튼(⬆️)</strong>을 누릅니다.</li>
+                <li>카카오톡에서 열었다면 우측 하단 <strong>공유/Safari 아이콘</strong>으로 Safari에서 엽니다.</li>
+                <li>Safari 화면 아래쪽 <strong>공유 버튼(⬆️)</strong>을 누릅니다.</li>
                 <li><strong>"홈 화면에 추가" → "추가"</strong>를 누르면 일반 앱처럼 전체 화면으로 실행됩니다!</li>
               </ol>
             </div>
@@ -131,12 +203,15 @@
       const close = () => backdrop.remove();
       backdrop.querySelector('#btn-pwa-close')?.addEventListener('click', close);
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+      backdrop.querySelector('#btn-pwa-open-external')?.addEventListener('click', () => {
+        this.launchExternalBrowserFromInApp();
+      });
       backdrop.querySelector('#btn-pwa-copy-url')?.addEventListener('click', async () => {
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(liveUrl);
           }
-          showToast('📋 스마트폰 접속 주소를 복사했습니다! 카카오톡에 붙여넣어 보내세요.', 'success');
+          showToast('📋 주소를 복사했습니다! 크롬·삼성 인터넷 주소창에 붙여넣으세요.', 'success');
         } catch (_) {
           showToast('위 주소를 직접 복사해 주세요.', 'info');
         }

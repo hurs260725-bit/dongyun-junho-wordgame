@@ -439,6 +439,63 @@
     api.hideHoverDictionary = hidePopover;
   }
 
+  function detectInAppBrowser(userAgent) {
+    const ua = String(
+      userAgent !== undefined
+        ? userAgent
+        : (typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : '')
+    );
+    const isKakaoTalk = /KAKAOTALK/i.test(ua);
+    const isNaver = /NAVER\(inapp|NAVER\//i.test(ua);
+    const isInstagram = /Instagram/i.test(ua);
+    const isFacebook = /FBAN|FBAV/i.test(ua);
+    const isLine = /Line\//i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isSamsungBrowser = /SamsungBrowser/i.test(ua);
+    const isInApp = isKakaoTalk || isNaver || isInstagram || isFacebook || isLine;
+    let appName = '';
+    if (isKakaoTalk) appName = '카카오톡';
+    else if (isNaver) appName = '네이버 앱';
+    else if (isInstagram) appName = '인스타그램';
+    else if (isFacebook) appName = '페이스북';
+    else if (isLine) appName = '라인';
+
+    return {
+      ua,
+      isInApp,
+      isKakaoTalk,
+      isNaver,
+      isInstagram,
+      isFacebook,
+      isLine,
+      isAndroid,
+      isIOS,
+      isSamsungBrowser,
+      appName
+    };
+  }
+
+  function buildExternalBrowserUrl(targetUrl, userAgent) {
+    const raw = String(targetUrl || '').trim();
+    if (!/^https?:\/\//i.test(raw)) return null;
+    const env = detectInAppBrowser(userAgent);
+    if (env.isKakaoTalk) {
+      return `kakaotalk://web/openExternal?url=${encodeURIComponent(raw)}`;
+    }
+    if (env.isAndroid && env.isInApp) {
+      try {
+        const parsed = new URL(raw);
+        const scheme = parsed.protocol.replace(':', '') || 'https';
+        const hostPath = `${parsed.host}${parsed.pathname}${parsed.search}${parsed.hash}`;
+        return `intent://${hostPath}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(raw)};end`;
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   const api = {
     escHtml,
     annotateSentence,
@@ -451,7 +508,9 @@
     buildChoiceOptions,
     getSpellingHintPolicy,
     renderLetterSlots,
-    downloadFile
+    downloadFile,
+    detectInAppBrowser,
+    buildExternalBrowserUrl
   };
 
   if (typeof module !== 'undefined' && module.exports) {
