@@ -388,17 +388,30 @@
       const { escHtml } = root.WordRecall.UI;
       const curStudent = this.app.getCurrentStudent();
       const studentName = curStudent ? curStudent.name : '현재 학생';
+      const totalStudents = (this.app.registry && this.app.registry.students && this.app.registry.students.length) || 1;
       body.innerHTML = `
+        <div class="panel-card" style="margin-bottom:16px; border:1.5px solid #93C5FD; background:linear-gradient(135deg,#EFF6FF,#FFFFFF);">
+          <h3>📦 전체 계정·관리자·보상 통합 이사/백업 (PC ↔ 스마트폰 · 주소 이동용)</h3>
+          <p class="panel-desc">등록된 <strong>모든 학생(${totalStudents}명)의 계정·비밀번호·학습 기록</strong>과 <strong>관리자(admin) 비밀번호·보상 상품·교환 내역</strong>을 파일 1개로 통째로 옮깁니다. (예: <code>127.0.0.1</code> → GitHub Pages / 스마트폰)</p>
+          <div class="inline-actions" style="flex-wrap:wrap; gap:10px; align-items:center;">
+            <button type="button" class="btn btn-primary" id="btn-export-workspace">📦 전체 통합 백업 다운로드 (학생 ${totalStudents}명 + 관리자)</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+              📥 전체 통합 백업 불러오기
+              <input type="file" id="workspace-file-input" accept=".json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+
         <div class="diag-grid">
           <div class="panel-card">
             <h3>현재 학생(${escHtml(studentName)}) 학습 기록 JSON 내보내기</h3>
-            <p class="panel-desc"><strong>${escHtml(studentName)}</strong> 학생의 단어팩, 가져온 420개 단어, SRS 복습 단계, XP/레벨/코인/배지/연속 출석 기록을 JSON 파일로 백업합니다. (다른 학생 계정 및 관리자 상품 목록은 별도 보관됩니다.)</p>
-            <button type="button" class="btn btn-primary" id="btn-export-backup">💾 현재 학생 기록 JSON 다운로드</button>
+            <p class="panel-desc"><strong>${escHtml(studentName)}</strong> 학생 1명의 단어팩, 가져온 420개 단어, SRS 복습 단계, XP/레벨/코인/배지 기록만 개별 백업합니다.</p>
+            <button type="button" class="btn btn-secondary" id="btn-export-backup">💾 현재 학생 기록만 다운로드</button>
           </div>
 
           <div class="panel-card">
             <h3>현재 학생(${escHtml(studentName)}) 학습 기록 JSON 복원하기</h3>
-            <p class="panel-desc">이전에 내보낸 학생 기록 JSON 백업 파일을 불러와 <strong>${escHtml(studentName)}</strong> 계정에 복원합니다.</p>
+            <p class="panel-desc">개별 백업 파일 또는 전체 통합 백업 파일을 불러와 복원할 수 있습니다.</p>
             <input type="file" id="backup-file-input" accept=".json" class="file-input" />
             <div class="danger-zone">
               <h4>현재 학생 기록 초기화</h4>
@@ -408,6 +421,38 @@
           </div>
         </div>
       `;
+
+      body.querySelector('#btn-export-workspace')?.addEventListener('click', () => {
+        this.app.save();
+        const json = root.WordRecall.Accounts.exportWorkspaceBundleJson(this.app.registry);
+        const dateKey = root.WordRecall.SRS.getDateKey();
+        root.WordRecall.UI.downloadFile(`dongyun_junho_ALL_backup_${dateKey}.json`, json, 'application/json;charset=utf-8');
+        root.WordRecall.UI.showToast(`📦 전체 학생(${totalStudents}명) + 관리자 통합 백업 파일을 저장했습니다!`, 'success');
+      });
+
+      const handleWorkspaceRestore = (text) => {
+        const res = root.WordRecall.Accounts.importWorkspaceBundleJson(text);
+        if (!res.ok) {
+          root.WordRecall.UI.showToast(res.error, 'error');
+          return;
+        }
+        this.app.registry = res.registry;
+        this.app.state = res.activeState;
+        this.app.isLocked = false;
+        this.app.isAdminSession = false;
+        this.app.ensureDaily();
+        this.app.updateHud();
+        root.WordRecall.UI.showToast(`🎉 전체 학생 ${res.studentCount}명 + 관리자 설정이 그대로 복원되었습니다!`, 'success');
+        this.app.navigate('dashboard');
+      };
+
+      body.querySelector('#workspace-file-input')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => handleWorkspaceRestore(String(reader.result || ''));
+        reader.readAsText(file, 'utf-8');
+      });
 
       body.querySelector('#btn-export-backup')?.addEventListener('click', () => {
         const json = root.WordRecall.Storage.exportFullBackupJson(this.app.state);
@@ -422,7 +467,13 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          const result = root.WordRecall.Storage.importFullBackupJson(String(reader.result || ''));
+          const text = String(reader.result || '');
+          // Auto-detect full workspace bundle even if dropped into single-student file picker!
+          if (text.includes('"WordRecallWorkspaceBundle"')) {
+            handleWorkspaceRestore(text);
+            return;
+          }
+          const result = root.WordRecall.Storage.importFullBackupJson(text);
           if (!result.ok) {
             root.WordRecall.UI.showToast(result.error, 'error');
             return;

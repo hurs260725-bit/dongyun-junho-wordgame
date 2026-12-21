@@ -1879,6 +1879,31 @@ test('59. 관리자 별도 아이디(admin) 분리 · 학생(허정호) 전용 �
   assert.strictEqual(okAdmin.username, 'admin');
 });
 
+test('60. 전체 학생 + 관리자 설정 통합 백업/복원(exportWorkspaceBundleJson / importWorkspaceBundleJson) 검증', () => {
+  const memSrc = new Map();
+  const srcLS = { getItem: (k) => (memSrc.has(k) ? memSrc.get(k) : null), setItem: (k, v) => memSrc.set(k, String(v)) };
+  const regSrc = Accounts.loadRegistry(srcLS);
+  Accounts.setupInitialAdminPin(regSrc, '7391', '7391', srcLS);
+  const s1 = Accounts.registerStudent(regSrc, { name: '허정호', password: 'pw1234', schoolLevel: 'high' }, srcLS);
+  const st1 = Accounts.loadStudentState(s1.student.id, srcLS);
+  st1.profile.xp = 888;
+  st1.profile.coins = 140;
+  Accounts.saveStudentState(s1.student.id, st1, srcLS);
+
+  const bundleJson = Accounts.exportWorkspaceBundleJson(regSrc, srcLS);
+
+  // Restore into a completely fresh domain/device storage
+  const memDst = new Map();
+  const dstLS = { getItem: (k) => (memDst.has(k) ? memDst.get(k) : null), setItem: (k, v) => memDst.set(k, String(v)) };
+  const imp = Accounts.importWorkspaceBundleJson(bundleJson, dstLS);
+  assert.strictEqual(imp.ok, true);
+  assert.strictEqual(imp.registry.students.some((s) => s.name === '허정호'), true);
+  assert.strictEqual(Accounts.verifyAdminCredentials(imp.registry, 'admin', '7391').ok, true, 'Admin PIN must transfer cleanly');
+  const restoredSt1 = Accounts.loadStudentState(s1.student.id, dstLS);
+  assert.strictEqual(restoredSt1.profile.xp, 888);
+  assert.strictEqual(restoredSt1.profile.coins, 140);
+});
+
 // Async webhook delivery verification
 (async () => {
   try {

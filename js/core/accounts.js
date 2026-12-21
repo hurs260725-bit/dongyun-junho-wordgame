@@ -1413,6 +1413,52 @@
     return rows.map((row, idx) => ({ ...row, rank: idx + 1 }));
   }
 
+  /**
+   * Export / Import ALL students + Admin config (PIN, rewards, redemptions, messages) + all student states
+   * in a single JSON file so users can migrate cleanly between localhost, GitHub Pages, and smartphones!
+   */
+  function exportWorkspaceBundleJson(registry, storageObj) {
+    ensureRegistryFields(registry);
+    const studentStates = {};
+    for (const st of registry.students || []) {
+      studentStates[st.id] = loadStudentState(st.id, storageObj);
+    }
+    return JSON.stringify({
+      app: 'WordRecallWorkspaceBundle',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      registry,
+      studentStates
+    }, null, 2);
+  }
+
+  function importWorkspaceBundleJson(jsonText, storageObj) {
+    try {
+      const parsed = JSON.parse(String(jsonText || ''));
+      if (!parsed || parsed.app !== 'WordRecallWorkspaceBundle' || !parsed.registry || !Array.isArray(parsed.registry.students) || parsed.registry.students.length === 0) {
+        return { ok: false, error: '올바른 전체 통합 백업(WorkspaceBundle) 파일이 아닙니다.' };
+      }
+      const reg = parsed.registry;
+      ensureRegistryFields(reg);
+      const states = parsed.studentStates || {};
+      const { Storage } = getDependencies();
+      for (const st of reg.students) {
+        const rawSt = states[st.id];
+        const mergedSt = rawSt ? Storage.migrateState(rawSt) : Storage.createDefaultState();
+        if (!saveStudentState(st.id, mergedSt, storageObj)) {
+          return { ok: false, error: '브라우저 저장 공간 부족으로 전체 데이터를 복원하지 못했습니다.' };
+        }
+      }
+      if (!saveRegistry(reg, storageObj)) {
+        return { ok: false, error: '계정 목록 저장에 실패했습니다.' };
+      }
+      const activeState = loadStudentState(reg.activeStudentId, storageObj);
+      return { ok: true, registry: reg, activeState, studentCount: reg.students.length };
+    } catch (e) {
+      return { ok: false, error: 'JSON 파일을 읽을 수 없습니다. 올바른 백업 파일인지 확인해 주세요.' };
+    }
+  }
+
   const api = {
     ACCOUNTS_KEY,
     STATE_PREFIX,
@@ -1464,7 +1510,9 @@
     sendDailyAdminReportViaWebhook,
     getStudentAttendanceHistory,
     computeCurriculumProgress,
-    buildLeaderboard
+    buildLeaderboard,
+    exportWorkspaceBundleJson,
+    importWorkspaceBundleJson
   };
 
   if (typeof module !== 'undefined' && module.exports) {
