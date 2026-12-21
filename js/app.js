@@ -113,23 +113,35 @@
       });
 
       const handleInstallClick = async () => {
-        if (this.deferredInstallPrompt) {
-          try {
-            await this.deferredInstallPrompt.prompt();
-            const choice = await this.deferredInstallPrompt.userChoice;
-            if (choice && choice.outcome === 'accepted') {
-              this.deferredInstallPrompt = null;
-            }
-            return;
-          } catch (_) {
-            // Fallback cleanly to visual install guide modal if native prompt unavailable
-          }
-        }
-        this.openMobileInstallGuideModal();
+        await this.triggerInstallOrGuide();
       };
 
       document.getElementById('btn-mobile-install')?.addEventListener('click', handleInstallClick);
       document.getElementById('btn-sidebar-install')?.addEventListener('click', handleInstallClick);
+    }
+
+    isStandaloneApp() {
+      return Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true
+      );
+    }
+
+    async triggerInstallOrGuide() {
+      if (this.deferredInstallPrompt) {
+        try {
+          await this.deferredInstallPrompt.prompt();
+          const choice = await this.deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            this.deferredInstallPrompt = null;
+          }
+          return true;
+        } catch (_) {
+          // Fallback cleanly to visual install guide modal
+        }
+      }
+      this.openMobileInstallGuideModal();
+      return false;
     }
 
     openMobileInstallGuideModal() {

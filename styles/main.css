@@ -5246,6 +5246,71 @@ button, a, .dict-token {
   padding: 8px 10px;
 }
 
+.lock-am-header h3 {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.lock-admin-top-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lock-pwa-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+}
+
+.lock-pwa-strip.is-inapp {
+  flex-direction: column;
+  align-items: stretch;
+  background: linear-gradient(135deg, #FFFBEB, #FEF3C7);
+  border-color: #F59E0B;
+}
+
+.lock-pwa-strip .lps-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lock-pwa-strip .lps-text strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.lock-pwa-strip.is-inapp .lps-text strong {
+  color: #92400E;
+}
+
+.lock-pwa-strip .lps-text span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.lock-pwa-strip.is-inapp .lps-text span {
+  color: #78350F;
+}
+
+.lock-pwa-strip .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Keep install guide modal stacked cleanly ABOVE the lock screen overlay */
+#pwa-install-modal {
+  z-index: 1200;
+}
+
 @media (max-width: 960px) {
   html, body {
     overflow-x: hidden;
@@ -5270,13 +5335,31 @@ button, a, .dict-token {
     flex-shrink: 0;
   }
 
+  .mah-title-col {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
   .mah-title-col strong {
-    font-size: 13px;
+    font-size: 12.5px;
     white-space: nowrap;
   }
 
   .mah-ver {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+    border: 1px solid #BFDBFE;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.3;
+    flex-shrink: 0;
   }
 
   .mah-actions {

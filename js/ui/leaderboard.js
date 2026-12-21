@@ -1890,15 +1890,50 @@
       const recQuestions = Accounts.RECOVERY_QUESTIONS || ['가장 좋아하는 음식은?'];
       const unreadCount = Accounts.getUnreadAdminMessagesCount ? Accounts.getUnreadAdminMessagesCount(app.registry) : 0;
       const needsAdminSetup = Accounts.needsAdminPinSetup(app.registry);
+      const UI = root.WordRecall.UI;
+      const env = UI && typeof UI.detectInAppBrowser === 'function' ? UI.detectInAppBrowser() : { isInApp: false };
+      const isStandalone = typeof app.isStandaloneApp === 'function' ? app.isStandaloneApp() : false;
+      const extUrl = env.isInApp && UI && typeof UI.buildExternalBrowserUrl === 'function' && typeof app.getLivePublicUrl === 'function'
+        ? UI.buildExternalBrowserUrl(app.getLivePublicUrl())
+        : null;
+
+      const lockInstallBannerHtml = !isStandalone
+        ? (env.isInApp
+          ? `
+            <div class="lock-pwa-strip is-inapp">
+              <div class="lps-text">
+                <strong>💬 ${escHtml(env.appName || '인앱')} 내부 화면으로 열렸습니다</strong>
+                <span>앱을 설치하려면 먼저 크롬·삼성 인터넷(또는 Safari)으로 열어주세요!</span>
+              </div>
+              <div class="lps-actions">
+                ${extUrl
+                  ? `<button type="button" class="btn btn-primary btn-sm full-width" id="btn-lock-open-external">🌐 크롬·외부 브라우저로 바로 열기 →</button>`
+                  : `<button type="button" class="btn btn-primary btn-sm full-width" id="btn-lock-install-app">📲 앱 설치 방법 보기</button>`}
+              </div>
+            </div>
+          `
+          : `
+            <div class="lock-pwa-strip">
+              <div class="lps-text">
+                <strong>📲 스마트폰 앱으로 먼저 설치할까요?</strong>
+                <span>홈 화면에 앱 아이콘을 설치하면 전체 화면·오프라인으로 쓸 수 있어요.</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-lock-install-app">📲 앱 설치</button>
+            </div>
+          `)
+        : '';
+
+      const appVer = (document.querySelector('.brand-version-badge')?.textContent || 'v3.4').trim();
 
       overlay.innerHTML = `
         <div class="account-modal lock-modal" role="dialog" aria-modal="true" aria-label="사용자 로그인">
-          <div class="am-header">
-            <h3>🔑 동윤준호 단어게임 로그인</h3>
-            <button type="button" class="btn ${mode === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-xs" id="btn-lock-open-admin">
-              🛡️ 관리자 로그인${unreadCount > 0 ? ` (${unreadCount})` : ''}
+          <div class="am-header lock-am-header">
+            <h3>🔑 동윤준호 단어게임 <span class="brand-version-badge" style="vertical-align:middle;">${escHtml(appVer)}</span></h3>
+            <button type="button" class="btn ${mode === 'admin' ? 'btn-primary' : 'btn-secondary'} btn-xs lock-admin-top-btn" id="btn-lock-open-admin">
+              🛡️ 관리자${unreadCount > 0 ? ` (${unreadCount})` : ''}
             </button>
           </div>
+          ${lockInstallBannerHtml}
           <p class="panel-desc">${app.registry.students.length === 0
             ? '처음 설치하셨나요? 아래에서 <strong>새 사용자를 등록</strong>하거나, PC에서 사용하던 <strong>전체 백업 파일(.json)</strong>을 불러와 바로 이어서 공부할 수 있어요.'
             : '학생 계정으로 공부하거나, 부모님·선생님은 <strong>[🛡️ 관리자 로그인]</strong> 탭에서 관리자 비밀번호로 로그인하세요.'}</p>
@@ -2093,6 +2128,16 @@
         openAdminRewardsModal(app, () => app.updateHud(), startTab);
       };
 
+      overlay.querySelector('#btn-lock-open-external')?.addEventListener('click', () => {
+        if (typeof app.launchExternalBrowserFromInApp === 'function') {
+          app.launchExternalBrowserFromInApp();
+        }
+      });
+      overlay.querySelector('#btn-lock-install-app')?.addEventListener('click', () => {
+        if (typeof app.triggerInstallOrGuide === 'function') {
+          app.triggerInstallOrGuide();
+        }
+      });
       overlay.querySelector('#btn-lock-open-admin')?.addEventListener('click', () => {
         mode = 'admin';
         errorMsg = '';
