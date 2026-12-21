@@ -249,8 +249,9 @@
       this.updateHud();
       this.navigate('dashboard');
 
-      // N-04: Do not auto-enter unlocked workspace if session was locked/logged out
-      if (this.isLocked) {
+      // N-04: Do not auto-enter unlocked workspace if session was locked/logged out or no student is registered yet
+      if (this.isLocked || !this.registry.students || this.registry.students.length === 0) {
+        this.isLocked = true;
         this.studyTimer.resetActivityState();
         root.WordRecall.Leaderboard.openLockScreenOverlay(this);
       }
@@ -268,6 +269,7 @@
     }
 
     save() {
+      if (!this.registry.activeStudentId) return true;
       const ok = root.WordRecall.Accounts.saveStudentState(this.registry.activeStudentId, this.state);
       if (!ok) {
         const now = Date.now();
@@ -380,10 +382,18 @@
     }
 
     getCurrentStudent() {
-      return (
+      const found =
         this.registry.students.find((s) => s.id === this.registry.activeStudentId) ||
-        this.registry.students[0]
-      );
+        this.registry.students[0];
+      if (found) return found;
+      return {
+        id: null,
+        name: '사용자 등록 필요',
+        avatar: '🦊',
+        schoolLevel: 'high',
+        passwordConfigured: false,
+        isUnregistered: true
+      };
     }
 
     openAccountModal(initialTab) {
@@ -682,6 +692,7 @@
       const adminActive = this.isAdminMode();
       const adminUsername = (this.registry.admin && this.registry.admin.username) || 'admin';
       const currentStudent = this.getCurrentStudent();
+      const hasRegistered = Boolean(currentStudent && !currentStudent.isUnregistered && this.registry.students.length > 0);
       const avatarEl = document.getElementById('sidebar-student-avatar');
       if (adminActive) {
         if (avatarEl) {
@@ -696,9 +707,9 @@
         } else {
           setEl('sidebar-student-avatar', currentStudent ? currentStudent.avatar : '🦊');
         }
-        setEl('sidebar-student-name', currentStudent ? currentStudent.name : '예비고1 학생');
-        setEl('mobile-student-name', currentStudent ? currentStudent.name : '학생');
-        setEl('sidebar-student-count', `학생 계정 · 등록 ${this.registry.students.length}명`);
+        setEl('sidebar-student-name', hasRegistered ? currentStudent.name : '사용자 등록 필요');
+        setEl('mobile-student-name', hasRegistered ? currentStudent.name : '등록·로그인');
+        setEl('sidebar-student-count', hasRegistered ? `학생 계정 · 등록 ${this.registry.students.length}명` : '등록된 사용자 0명');
       }
       document.body.setAttribute('data-pack', this.state.activePackId || 'csat');
 

@@ -1245,8 +1245,10 @@
       const aboveRow = myRow && myRow.rank > 1 ? rows[myRow.rank - 2] : null;
 
       let rivalCallout = '';
-      if (rows.length <= 1) {
-        rivalCallout = `현재 등록된 학생이 1명입니다. 형제·친구 이름을 추가하면 같은 컴퓨터에서 서로 기록을 겨루며 게임처럼 공부할 수 있어요!`;
+      if (rows.length === 0) {
+        rivalCallout = `아직 등록된 학생이 없습니다. <strong>[+ 새 학생 등록]</strong> 버튼을 눌러 첫 사용자를 등록하거나 PC 전체 백업 파일을 불러오세요!`;
+      } else if (rows.length <= 1) {
+        rivalCallout = `현재 등록된 학생이 1명입니다. 형제·친구 이름을 추가하면 같은 기기에서 서로 기록을 겨루며 게임처럼 공부할 수 있어요!`;
       } else if (myRow.rank === 1) {
         rivalCallout = `🥇 현재 <strong>1위</strong>를 달리고 있어요! 2위 <b>${escHtml(rows[1].name)}</b>님과 격차를 계속 지켜내세요!`;
       } else if (aboveRow) {
@@ -1374,7 +1376,11 @@
     const { escHtml, showToast } = root.WordRecall.UI;
     const Accounts = root.WordRecall.Accounts;
 
-    let activeTab = initialTab || 'switch'; // 'switch' | 'register' | 'recover' | 'password'
+    const hasStudents = app.registry.students.length > 0;
+    let activeTab = initialTab || (hasStudents ? 'switch' : 'register'); // 'switch' | 'register' | 'recover' | 'password' | 'admin_login'
+    if (!hasStudents && (activeTab === 'switch' || activeTab === 'password' || activeTab === 'recover')) {
+      activeTab = 'register';
+    }
     let selectedStudentId = app.registry.activeStudentId;
     let recoverStudentId = app.registry.activeStudentId;
     let recoverMethod = 'question'; // 'question' | 'admin'
@@ -1416,7 +1422,12 @@
           ${errorMsg ? `<div class="am-error">${escHtml(errorMsg)}</div>` : ''}
 
           <div class="am-body">
-            ${activeTab === 'switch' ? `
+            ${activeTab === 'switch' ? (app.registry.students.length === 0 ? `
+              <div class="am-form">
+                <div class="am-info-note">아직 이 기기에 등록된 사용자가 없습니다.<br/><strong>[➕ 사용자 등록]</strong> 탭에서 본인의 이름과 비밀번호로 등록해 시작해 주세요!</div>
+                <button type="button" class="btn btn-primary btn-lg full-width" data-am-tab="register">➕ 새 사용자 등록하러 가기</button>
+              </div>
+            ` : `
               <form id="form-switch-student" class="am-form">
                 <label class="form-label">로그인할 사용자를 선택하세요</label>
                 <div class="student-pick-grid">
@@ -1445,7 +1456,7 @@
                   <div class="am-info-note">현재 <strong>${escHtml(currentStudent.name)}</strong> 사용자로 로그인 중입니다. 사용이 끝나면 <strong>[🚪 로그아웃]</strong> 버튼을 눌러 안전하게 잠글 수 있어요.</div>
                 `}
               </form>
-            ` : ''}
+            `) : ''}
 
             ${activeTab === 'register' ? `
               <form id="form-register-student" class="am-form">
@@ -1496,7 +1507,11 @@
               </form>
             ` : ''}
 
-            ${activeTab === 'recover' ? `
+            ${activeTab === 'recover' ? (app.registry.students.length === 0 ? `
+              <div class="am-form">
+                <div class="am-info-note">등록된 사용자가 아직 없습니다. 먼저 <strong>[➕ 사용자 등록]</strong> 탭에서 계정을 만들어 주세요.</div>
+              </div>
+            ` : `
               <div class="am-form">
                 <label class="form-label">비밀번호를 찾을 사용자를 선택하세요</label>
                 <div class="student-pick-grid">
@@ -1549,9 +1564,13 @@
                   </form>
                 `}
               </div>
-            ` : ''}
+            `) : ''}
 
-            ${activeTab === 'password' ? `
+            ${activeTab === 'password' ? (app.registry.students.length === 0 || currentStudent.isUnregistered ? `
+              <div class="am-form">
+                <div class="am-info-note">먼저 <strong>[➕ 사용자 등록]</strong> 탭에서 사용자를 등록한 뒤 내 정보와 비밀번호를 변경할 수 있습니다.</div>
+              </div>
+            ` : `
               <div class="am-form am-divider">
                 <label class="form-label">현재 사용자의 학년 수준 변경</label>
                 <div class="grade-choice-grid">
@@ -1604,7 +1623,7 @@
                   <button type="submit" class="btn btn-secondary btn-sm">질문 저장</button>
                 </div>
               </form>
-            ` : ''}
+            `) : ''}
 
             ${activeTab === 'admin_login' ? `
               ${app.isAdminMode() ? `
@@ -1854,8 +1873,8 @@
     const { escHtml, showToast } = root.WordRecall.UI;
     const Accounts = root.WordRecall.Accounts;
 
-    let selectedId = app.registry.activeStudentId || (app.registry.students[0] && app.registry.students[0].id);
-    let mode = 'login'; // 'login' | 'admin' | 'register' | 'recover'
+    let selectedId = app.registry.activeStudentId || (app.registry.students[0] && app.registry.students[0].id) || null;
+    let mode = app.registry.students.length > 0 ? 'login' : 'register'; // 'login' | 'admin' | 'register' | 'recover'
     let lockRecMethod = 'question'; // 'question' | 'admin'
     let chosenAvatar = Accounts.AVATARS[app.registry.students.length % Accounts.AVATARS.length];
     let chosenLevel = 'high';
@@ -1880,10 +1899,12 @@
               🛡️ 관리자 로그인${unreadCount > 0 ? ` (${unreadCount})` : ''}
             </button>
           </div>
-          <p class="panel-desc">학생 계정으로 공부하거나, 부모님·선생님은 <strong>[🛡️ 관리자 로그인]</strong> 탭에서 관리자 비밀번호로 로그인하세요.</p>
+          <p class="panel-desc">${app.registry.students.length === 0
+            ? '처음 설치하셨나요? 아래에서 <strong>새 사용자를 등록</strong>하거나, PC에서 사용하던 <strong>전체 백업 파일(.json)</strong>을 불러와 바로 이어서 공부할 수 있어요.'
+            : '학생 계정으로 공부하거나, 부모님·선생님은 <strong>[🛡️ 관리자 로그인]</strong> 탭에서 관리자 비밀번호로 로그인하세요.'}</p>
 
           <div class="tab-bar am-tabs">
-            <button type="button" class="tab-btn ${mode === 'login' ? 'active' : ''}" data-lock-tab="login">🔑 학생 로그인</button>
+            <button type="button" class="tab-btn ${mode === 'login' ? 'active' : ''}" data-lock-tab="login">🔑 학생 로그인${app.registry.students.length > 0 ? ` (${app.registry.students.length})` : ''}</button>
             <button type="button" class="tab-btn ${mode === 'admin' ? 'active' : ''}" data-lock-tab="admin">🛡️ 관리자 로그인${unreadCount > 0 ? `<span class="adm-tab-dot">${unreadCount}</span>` : ''}</button>
             <button type="button" class="tab-btn ${mode === 'register' ? 'active' : ''}" data-lock-tab="register">➕ 사용자 등록</button>
             <button type="button" class="tab-btn ${mode === 'recover' ? 'active' : ''}" data-lock-tab="recover">🔎 비번 찾기</button>
@@ -1891,7 +1912,16 @@
 
           ${errorMsg ? `<div class="am-error">${escHtml(errorMsg)}</div>` : ''}
 
-          ${mode === 'login' ? `
+          ${mode === 'login' ? (app.registry.students.length === 0 || !selected ? `
+            <div class="am-form">
+              <div class="am-info-note">아직 이 기기에 등록된 사용자가 없습니다.<br/>새로 사용자를 등록하거나, PC에서 내보낸 전체 백업 파일(<code>.json</code>)을 불러와 기존 아이디와 기록을 그대로 옮겨오세요.</div>
+              <button type="button" class="btn btn-primary btn-lg full-width" data-lock-tab="register">➕ 새 사용자 등록하기</button>
+              <label class="btn btn-secondary btn-lg full-width file-btn" style="text-align:center;">
+                📂 PC 전체 백업 파일(.json) 불러오기
+                <input type="file" id="lock-bundle-import-file" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          ` : `
             <form id="form-lock-login" class="am-form">
               <div class="student-pick-grid">
                 ${app.registry.students.map((st) => {
@@ -1917,7 +1947,7 @@
               <button type="submit" class="btn btn-primary btn-lg full-width">로그인하고 공부 시작</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-lock-go-recover">비밀번호를 잊으셨나요? 🔎 비번 찾기 →</button>
             </form>
-          ` : (mode === 'admin' ? `
+          `) : (mode === 'admin' ? `
             ${unreadCount > 0 ? `
               <div class="adm-unread-alert-bar" style="margin-bottom:12px;">
                 <div>
@@ -1997,7 +2027,22 @@
                 <input type="text" id="lock-reg-rec-a" class="text-input full-width" placeholder="비번 분실 시 사용할 답변" maxlength="40" />
               </div>
               <button type="submit" class="btn btn-primary btn-lg full-width">사용자 등록하고 시작하기</button>
+              ${app.registry.students.length === 0 ? `
+                <div class="am-info-note" style="margin-top:6px;">
+                  📦 PC에서 이미 등록한 계정(허준호·허정호·admin)과 공부 기록이 있다면?<br/>
+                  PC [단어장·넣기 → 전체 기기 이전 백업] 파일을 카톡으로 보내 아래에서 불러오면 그대로 복원됩니다!
+                </div>
+                <label class="btn btn-secondary full-width file-btn" style="text-align:center;">
+                  📂 PC 전체 백업 파일(.json) 바로 불러오기
+                  <input type="file" id="lock-bundle-import-file" accept=".json,application/json" hidden />
+                </label>
+              ` : ''}
             </form>
+          ` : (app.registry.students.length === 0 || !selected ? `
+            <div class="am-form">
+              <div class="am-info-note">아직 등록된 사용자가 없습니다. 먼저 <strong>[➕ 사용자 등록]</strong> 탭에서 계정을 등록해 주세요.</div>
+              <button type="button" class="btn btn-primary btn-lg full-width" data-lock-tab="register">➕ 사용자 등록하러 가기</button>
+            </div>
           ` : `
             <div class="am-form">
               <div class="student-pick-grid">
@@ -2032,7 +2077,7 @@
                 </form>
               `}
             </div>
-          `))}
+          `))) }
         </div>
       `;
 
@@ -2139,6 +2184,34 @@
         mode = 'login';
         errorMsg = '';
         renderLock();
+      });
+
+      overlay.querySelector('#lock-bundle-import-file')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = Accounts.importWorkspaceBundleJson(String(reader.result || ''));
+          if (!res.ok) {
+            errorMsg = res.error || '백업 파일을 불러오지 못했습니다.';
+            renderLock();
+            return;
+          }
+          app.registry = res.registry;
+          app.state = res.activeState || Accounts.loadStudentState(res.registry.activeStudentId);
+          app.isLocked = false;
+          app.registry.sessionLocked = false;
+          Accounts.saveRegistry(app.registry);
+          app.isAdminSession = false;
+          app.studyTimer.resetActivityState();
+          app.ensureDaily();
+          app.updateHud();
+          overlay.remove();
+          showToast(`🎉 PC 백업 복원 완료! 등록 학생 ${res.studentCount}명과 관리자 설정을 그대로 가져왔습니다.`, 'success');
+          app.navigate('dashboard', { forceLeaveGuided: true });
+        };
+        reader.readAsText(file, 'utf-8');
+        e.target.value = '';
       });
 
       setTimeout(() => overlay.querySelector('#lock-pw-input, #lock-adm-pin, #lock-adm-setup1, #lock-reg-name')?.focus(), 20);

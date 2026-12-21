@@ -553,7 +553,7 @@ test('18. 멀티 학생 등록·비밀번호 인증·학생별 독립 저장·�
   };
 
   const reg = Accounts.loadRegistry(mockStorage);
-  assert.strictEqual(reg.students.length, 1);
+  assert.strictEqual(reg.students.length, 0, 'Fresh install must NOT auto-register placeholder student');
 
   // Register student A & student B
   const rA = Accounts.registerStudent(reg, { name: '민수', password: 'pw1111', avatar: '🦁' }, mockStorage);
@@ -669,7 +669,7 @@ test('22. 관리자 코인 보상 상품 작성·교환(코인 차감)·지급 �
   const addRes = Accounts.addAdminReward(reg, { name: '영화 보기', cost: 150, icon: '🎬', desc: '주말 영화 1편' }, mockStorage);
   assert.strictEqual(addRes.ok, true);
 
-  const student = reg.students[0];
+  const student = Accounts.registerStudent(reg, { name: '동윤', password: 'pw1234', schoolLevel: 'high' }, mockStorage).student;
   const st = Accounts.loadStudentState(student.id, mockStorage);
   st.profile.coins = 50;
   const failRedeem = Accounts.redeemAdminReward(reg, student, st, addRes.reward.id, mockStorage);
@@ -693,6 +693,7 @@ test('23. 학생별 출석 달력 & 날짜별 순수 공부 시간 집계 검증
   };
 
   const reg = Accounts.loadRegistry(mockStorage);
+  Accounts.registerStudent(reg, { name: '동윤', password: 'pw1234', schoolLevel: 'high' }, mockStorage);
   const st = Accounts.loadStudentState(reg.activeStudentId, mockStorage);
   st.profile.streak = 2;
   st.profile.bestStreak = 5;
@@ -857,6 +858,7 @@ test('30. [회귀 N-03] 무응답 홈 사용 시 출석 불인정 (실제 학습
     setItem: (k, v) => mem.set(k, String(v))
   };
   const reg = Accounts.loadRegistry(mockStorage);
+  Accounts.registerStudent(reg, { name: '동윤', password: 'pw1234', schoolLevel: 'high' }, mockStorage);
   const st = Accounts.loadStudentState(reg.activeStudentId, mockStorage);
   // Student sat on Home screen for 30 minutes (even if activeSeconds somehow non-zero, 0 answers/diag/study)
   st.profile.dailyLogs['2026-12-21'] = {
@@ -943,7 +945,7 @@ test('33. [회귀 N-05] 코인 교환 저장 실패 시 잔액 및 교환 내역
   };
 
   const reg = Accounts.loadRegistry(flakyStorage);
-  const student = reg.students[0];
+  const student = Accounts.registerStudent(reg, { name: '준호', password: 'pw1234', schoolLevel: 'high' }, flakyStorage).student;
   const st = Accounts.loadStudentState(student.id, flakyStorage);
   st.profile.coins = 300;
   Accounts.saveStudentState(student.id, st, flakyStorage);
@@ -984,12 +986,14 @@ test('34. [회귀 N-04] 관리자 최초 사용 시 PIN 설정 강제 (0000 차�
   assert.strictEqual(Accounts.needsAdminPinSetup(reg), false);
   assert.strictEqual(Accounts.verifyAdminPin(reg, '7391'), true);
 
-  // Student logout / lock persists sessionLocked=true across reload
+  // Register student, then logout / lock persists sessionLocked=true across reload
+  const regSt = Accounts.registerStudent(reg, { name: '준호', password: 'my5522', schoolLevel: 'high' }, mockStorage);
+  assert.strictEqual(regSt.ok, true);
   Accounts.lockStudentSession(reg, mockStorage);
   const reloaded = Accounts.loadRegistry(mockStorage);
   assert.strictEqual(reloaded.sessionLocked, true, 'Reload after lock must keep session locked (no auto-login)');
 
-  // Unlocking default student with a newly chosen 4+ char password unlocks & configures password
+  // Unlocking student with correct password unlocks session
   const unlock = Accounts.authenticateAndSwitch(reloaded, reloaded.students[0].id, 'my5522', mockStorage);
   assert.strictEqual(unlock.ok, true);
   assert.strictEqual(reloaded.sessionLocked, false);
@@ -1250,8 +1254,14 @@ test('42. [회귀 N-05 부분실패] 호환용 레거시 키 저장만 실패 �
     removeItem: (k) => mem.delete(k)
   };
 
+  // Seed legacy pre-multi-account state with real XP so student-default migration path is exercised
+  const legacyState = Storage.createDefaultState();
+  legacyState.profile.xp = 120;
+  legacyState.profile.coins = 300;
+  flakyStorage.setItem(Accounts.LEGACY_STATE_KEY, JSON.stringify(legacyState));
+
   const reg = Accounts.loadRegistry(flakyStorage);
-  const defaultStudent = reg.students[0]; // 'student-default'
+  const defaultStudent = reg.students[0]; // 'student-default' migrated from legacy state
   const st = Accounts.loadStudentState(defaultStudent.id, flakyStorage);
   st.profile.coins = 300;
   assert.strictEqual(Accounts.saveStudentState(defaultStudent.id, st, flakyStorage), true);
@@ -1364,6 +1374,7 @@ test('46. 관리자 일일 학습 요약 리포트 생성·보관·이메일 mai
     removeItem: (k) => mem.delete(k)
   };
   const reg = Accounts.loadRegistry(mockStorage);
+  Accounts.registerStudent(reg, { name: '동윤', password: 'pw1234', schoolLevel: 'high' }, mockStorage);
   const st = Accounts.loadStudentState(reg.activeStudentId, mockStorage);
   st.profile.xp = 240;
   st.profile.streak = 3;
@@ -1518,6 +1529,7 @@ test('49. 사용자 등록(본인확인 질문) · 비번찾기(질문/관리자
   };
 
   const reg = Accounts.loadRegistry(mockLS);
+  Accounts.registerStudent(reg, { name: '허동윤', password: 'basepw12', avatar: '🦊', schoolLevel: 'high' }, mockLS);
   const r1 = Accounts.registerStudent(reg, {
     name: '허준호',
     password: 'oldpw123',
@@ -1930,6 +1942,71 @@ test('61. 카카오톡·인앱 브라우저 감지 및 외부 브라우저(크�
   const chromeEnv = UI.detectInAppBrowser(normalChromeUa);
   assert.strictEqual(chromeEnv.isInApp, false);
   assert.strictEqual(UI.buildExternalBrowserUrl(liveUrl, normalChromeUa), null);
+});
+
+test('62. 신규 기기·스마트폰 설치 시 "예비고1 학생" 자동 등록 금지 및 미사용 임시 계정 자동 정리 검증', () => {
+  // 1) Brand new smartphone / browser install -> 0 registered students, no '예비고1 학생'!
+  const memFresh = new Map();
+  const freshLS = {
+    getItem: (k) => (memFresh.has(k) ? memFresh.get(k) : null),
+    setItem: (k, v) => memFresh.set(k, String(v)),
+    removeItem: (k) => memFresh.delete(k)
+  };
+  const freshReg = Accounts.loadRegistry(freshLS);
+  assert.strictEqual(freshReg.students.length, 0, 'Fresh install must start with 0 registered students');
+  assert.strictEqual(freshReg.activeStudentId, null);
+  assert.strictEqual(freshReg.sessionLocked, true);
+
+  // 2) Existing phone that already had untouched ghost '예비고1 학생' -> auto-pruned on load!
+  const memGhost = new Map();
+  const ghostLS = {
+    getItem: (k) => (memGhost.has(k) ? memGhost.get(k) : null),
+    setItem: (k, v) => memGhost.set(k, String(v)),
+    removeItem: (k) => memGhost.delete(k)
+  };
+  ghostLS.setItem(Accounts.ACCOUNTS_KEY, JSON.stringify({
+    activeStudentId: 'student-default',
+    sessionLocked: false,
+    students: [{
+      id: 'student-default',
+      name: '예비고1 학생',
+      avatar: '🦊',
+      schoolLevel: 'high',
+      salt: null,
+      passwordHash: null,
+      passwordConfigured: false
+    }]
+  }));
+  const cleanedReg = Accounts.loadRegistry(ghostLS);
+  assert.strictEqual(cleanedReg.students.length, 0, 'Untouched placeholder 예비고1 학생 must be auto-pruned');
+  assert.strictEqual(cleanedReg.activeStudentId, null);
+  assert.strictEqual(cleanedReg.sessionLocked, true);
+
+  // 3) Safety check: if a legacy student-default actually has real study XP, NEVER delete it!
+  const memReal = new Map();
+  const realLS = {
+    getItem: (k) => (memReal.has(k) ? memReal.get(k) : null),
+    setItem: (k, v) => memReal.set(k, String(v)),
+    removeItem: (k) => memReal.delete(k)
+  };
+  realLS.setItem(Accounts.ACCOUNTS_KEY, JSON.stringify({
+    activeStudentId: 'student-default',
+    sessionLocked: false,
+    students: [{
+      id: 'student-default',
+      name: '예비고1 학생',
+      avatar: '🦊',
+      schoolLevel: 'high',
+      salt: null,
+      passwordHash: null,
+      passwordConfigured: false
+    }]
+  }));
+  const realState = Storage.createDefaultState();
+  realState.profile.xp = 350;
+  Accounts.saveStudentState('student-default', realState, realLS);
+  const keptReg = Accounts.loadRegistry(realLS);
+  assert.strictEqual(keptReg.students.length, 1, 'Student with real saved study progress must be preserved');
 });
 
 // Async webhook delivery verification

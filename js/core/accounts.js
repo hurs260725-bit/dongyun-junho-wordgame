@@ -199,25 +199,39 @@
   }
 
   function createDefaultRegistry() {
-    const defaultId = 'student-default';
     return {
-      activeStudentId: defaultId,
-      sessionLocked: false,
+      activeStudentId: null,
+      sessionLocked: true,
       admin: createDefaultAdminConfig(),
-      students: [
-        {
-          id: defaultId,
-          name: '예비고1 학생',
-          avatar: '🦊',
-          schoolLevel: 'high',
-          salt: null,
-          passwordHash: null,
-          passwordConfigured: false,
-          isDefaultPin: false,
-          createdAt: Date.now()
-        }
-      ]
+      students: []
     };
+  }
+
+  function isUntouchedDefaultPlaceholder(student, storageObj) {
+    if (!student) return false;
+    if (student.id !== 'student-default') return false;
+    if (student.name !== '예비고1 학생') return false;
+    if (student.passwordConfigured || student.passwordHash) return false;
+    const state = loadStudentState(student.id, storageObj);
+    if (!state) return true;
+    const profile = state.profile || {};
+    const stats = profile.stats || {};
+    if ((profile.xp || 0) > 0) return false;
+    if ((stats.totalAnswered || 0) > 0) return false;
+    if (profile.dailyLogs && Object.values(profile.dailyLogs).some((d) =>
+      (d && ((d.answered || 0) > 0 || (d.diagnosticCount || 0) > 0 || (d.newStudyCards || 0) > 0 || (d.activeSeconds || 0) > 0))
+    )) {
+      return false;
+    }
+    const packs = state.packs || {};
+    for (const pk of Object.values(packs)) {
+      if (!pk) continue;
+      if (Array.isArray(pk.customWords) && pk.customWords.length > 0) return false;
+      if (pk.progress && Object.values(pk.progress).some((p) => p && ((p.stage || 0) > 0 || (p.correctCount || 0) > 0 || (p.wrongCount || 0) > 0))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   function ensureRegistryFields(reg) {
@@ -285,11 +299,34 @@
       const raw = ls.getItem(ACCOUNTS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.students) && parsed.students.length > 0) {
-          if (!parsed.students.some((s) => s.id === parsed.activeStudentId)) {
+        if (parsed && Array.isArray(parsed.students)) {
+          ensureRegistryFields(parsed);
+          // Automatically prune untouched legacy placeholder '예비고1 학생' so fresh devices never show an unwanted default user
+          const beforeLen = parsed.students.length;
+          const pruned = parsed.students.filter((s) => !isUntouchedDefaultPlaceholder(s, ls));
+          if (pruned.length !== beforeLen) {
+            parsed.students = pruned;
+            try {
+              if (typeof ls.removeItem === 'function') {
+                ls.removeItem(getStudentStateKey('student-default'));
+              }
+            } catch (_) {}
+            if (parsed.students.length === 0) {
+              parsed.activeStudentId = null;
+              parsed.sessionLocked = true;
+            } else if (!parsed.students.some((s) => s.id === parsed.activeStudentId)) {
+              parsed.activeStudentId = parsed.students[0].id;
+            }
+            saveRegistry(parsed, ls);
+            return parsed;
+          }
+          if (parsed.students.length === 0) {
+            parsed.activeStudentId = null;
+            parsed.sessionLocked = true;
+          } else if (!parsed.students.some((s) => s.id === parsed.activeStudentId)) {
             parsed.activeStudentId = parsed.students[0].id;
           }
-          return ensureRegistryFields(parsed);
+          return parsed;
         }
       }
     } catch (e) {
@@ -300,7 +337,28 @@
     try {
       const legacy = ls.getItem(LEGACY_STATE_KEY);
       if (legacy) {
-        ls.setItem(getStudentStateKey(reg.activeStudentId), legacy);
+        const parsedLegacy = JSON.parse(legacy);
+        const hasLegacyProgress = Boolean(
+          parsedLegacy &&
+          parsedLegacy.profile &&
+          ((parsedLegacy.profile.xp || 0) > 0 || (parsedLegacy.profile.stats && parsedLegacy.profile.stats.totalAnswered > 0))
+        );
+        if (hasLegacyProgress) {
+          reg.students.push({
+            id: 'student-default',
+            name: '기존 사용자',
+            avatar: '🦊',
+            schoolLevel: 'high',
+            salt: null,
+            passwordHash: null,
+            passwordConfigured: false,
+            isDefaultPin: false,
+            createdAt: Date.now()
+          });
+          reg.activeStudentId = 'student-default';
+          reg.sessionLocked = false;
+          ls.setItem(getStudentStateKey('student-default'), legacy);
+        }
       }
       ls.setItem(ACCOUNTS_KEY, JSON.stringify(reg));
     } catch (e) {}
@@ -321,7 +379,7 @@
   function loadStudentState(studentId, storageObj) {
     const { Storage } = getDependencies();
     const ls = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
-    if (!ls) return Storage.createDefaultState();
+    if (!ls || !studentId) return Storage.createDefaultState();
     try {
       const raw = ls.getItem(getStudentStateKey(studentId));
       if (!raw) {
@@ -340,6 +398,7 @@
   function saveStudentState(studentId, state, storageObj) {
     const ls = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
     if (!ls) return false;
+    if (!studentId) return true;
     const primaryKey = getStudentStateKey(studentId);
     let prevPrimary = null;
     let primaryWritten = false;
