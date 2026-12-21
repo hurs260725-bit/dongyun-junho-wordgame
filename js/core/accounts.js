@@ -1444,7 +1444,9 @@
       const { Storage } = getDependencies();
       for (const st of reg.students) {
         const rawSt = states[st.id];
-        const mergedSt = rawSt ? Storage.migrateState(rawSt) : Storage.createDefaultState();
+        const mergedSt = rawSt
+          ? (typeof Storage.mergeLoadedState === 'function' ? Storage.mergeLoadedState(rawSt) : rawSt)
+          : Storage.createDefaultState();
         if (!saveStudentState(st.id, mergedSt, storageObj)) {
           return { ok: false, error: '브라우저 저장 공간 부족으로 전체 데이터를 복원하지 못했습니다.' };
         }
