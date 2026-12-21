@@ -57,6 +57,7 @@
           : base.settings.dailyNewTarget
     };
 
+    const rawProfile = (raw.profile && typeof raw.profile === 'object') ? raw.profile : {};
     const merged = {
       ...base,
       ...raw,
@@ -64,15 +65,44 @@
       settings: mergedSettings,
       profile: {
         ...base.profile,
-        ...(raw.profile || {}),
+        ...rawProfile,
+        badges: Array.isArray(rawProfile.badges) ? rawProfile.badges : [],
+        unlockedTitles: Array.isArray(rawProfile.unlockedTitles) && rawProfile.unlockedTitles.length > 0
+          ? rawProfile.unlockedTitles
+          : (Array.isArray(base.profile.unlockedTitles) ? base.profile.unlockedTitles.slice() : []),
+        weeklyBossClearedWeeks: Array.isArray(rawProfile.weeklyBossClearedWeeks) ? rawProfile.weeklyBossClearedWeeks : [],
+        rewardedWordDayMap: (rawProfile.rewardedWordDayMap && typeof rawProfile.rewardedWordDayMap === 'object') ? rawProfile.rewardedWordDayMap : {},
+        revengeRewardedDayMap: (rawProfile.revengeRewardedDayMap && typeof rawProfile.revengeRewardedDayMap === 'object') ? rawProfile.revengeRewardedDayMap : {},
+        minigameBonusDayMap: (rawProfile.minigameBonusDayMap && typeof rawProfile.minigameBonusDayMap === 'object') ? rawProfile.minigameBonusDayMap : {},
+        stats: {
+          ...(base.profile.stats || {}),
+          ...(rawProfile.stats && typeof rawProfile.stats === 'object' ? rawProfile.stats : {})
+        },
         modeStats: {
           ...base.profile.modeStats,
-          ...((raw.profile && raw.profile.modeStats) || {})
+          ...(rawProfile.modeStats && typeof rawProfile.modeStats === 'object' ? rawProfile.modeStats : {})
         },
-        dailyLogs: (raw.profile && raw.profile.dailyLogs) || {}
+        dailyLogs: (rawProfile.dailyLogs && typeof rawProfile.dailyLogs === 'object') ? rawProfile.dailyLogs : {}
       },
       packs: { ...base.packs }
     };
+
+    // Restore empty arrays stripped by Firebase Realtime Database inside dailyRoutine
+    if (merged.dailyRoutine && typeof merged.dailyRoutine === 'object') {
+      const dr = merged.dailyRoutine;
+      dr.sets = Array.isArray(dr.sets)
+        ? dr.sets.map((s, idx) => ({
+            index: typeof (s && s.index) === 'number' ? s.index : idx,
+            label: (s && s.label) || `세트 ${idx + 1}`,
+            wordIds: Array.isArray(s && s.wordIds) ? s.wordIds : [],
+            studied: Boolean(s && s.studied),
+            miniTestPassed: Boolean(s && s.miniTestPassed),
+            bestScore: Number((s && s.bestScore) || 0)
+          }))
+        : [];
+      dr.todayWrongIds = Array.isArray(dr.todayWrongIds) ? dr.todayWrongIds : [];
+      dr.todayNewTouchedIds = Array.isArray(dr.todayNewTouchedIds) ? dr.todayNewTouchedIds : [];
+    }
 
     if (raw.packs && typeof raw.packs === 'object') {
       for (const [packId, pData] of Object.entries(raw.packs)) {

@@ -1451,7 +1451,7 @@
       const weekKey = Rewards.getIsoWeekKey();
       const weeklyDone = this.state.profile.lastWeeklyBossWinWeek === weekKey;
 
-      const activeSets = routine.sets.filter((s) => s.wordIds.length > 0);
+      const activeSets = (routine.sets || []).filter((s) => s && Array.isArray(s.wordIds) && s.wordIds.length > 0);
       const setsPassed = activeSets.filter((s) => s.miniTestPassed).length;
       const nextSet = activeSets.find((s) => !s.miniTestPassed) || activeSets[0] || null;
       const step1Done = totalRemainingToday === 0 && todayLog.reviewed > 0;

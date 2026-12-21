@@ -2079,6 +2079,26 @@ test('64. Firebase 클라우드 자동 동기화 — 학생별 SRS 진도·일�
     workspaceKey: 'dongyun-junho-main'
   }, 'registry');
   assert.strictEqual(url, 'https://family-app-default-rtdb.asia-southeast1.firebasedatabase.app/wordrecall/dongyun-junho-main/registry.json');
+
+  // Regression: Firebase RTDB strips empty arrays (wordIds:[], todayWrongIds:[], badges:[]) -> mergeLoadedState restores all safely!
+  const strippedFromFirebase = {
+    activePackId: 'csat',
+    profile: { xp: 100 },
+    dailyRoutine: {
+      date: SRS.getDateKey(),
+      packId: 'csat',
+      sets: [
+        { index: 0, label: '세트 1', wordIds: ['csat-001'], studied: false, miniTestPassed: false, bestScore: 0 },
+        { index: 1, label: '세트 2', studied: false, miniTestPassed: false, bestScore: 0 } // wordIds stripped!
+      ]
+      // todayWrongIds & todayNewTouchedIds stripped!
+    }
+  };
+  const restored = Storage.mergeLoadedState(strippedFromFirebase);
+  assert(Array.isArray(restored.profile.badges));
+  assert(Array.isArray(restored.dailyRoutine.sets[1].wordIds));
+  assert(Array.isArray(restored.dailyRoutine.todayWrongIds));
+  assert(Array.isArray(restored.dailyRoutine.todayNewTouchedIds));
 });
 
 // Async webhook delivery verification

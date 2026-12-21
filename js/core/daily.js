@@ -100,6 +100,12 @@
 
     if (isSameDayAndPack) {
       const prev = state.dailyRoutine;
+      if (!Array.isArray(prev.sets)) prev.sets = [];
+      for (const s of prev.sets) {
+        if (s && !Array.isArray(s.wordIds)) s.wordIds = [];
+      }
+      if (!Array.isArray(prev.todayWrongIds)) prev.todayWrongIds = [];
+      if (!Array.isArray(prev.todayNewTouchedIds)) prev.todayNewTouchedIds = [];
       // N-01 Two-way load guard (high-water mark for today's review load):
       // - Finishing reviews lowers buckets.totalRemainingToday, so baseline never drops (cap never auto-rises!)
       // - Running diagnosis INCREASES buckets.totalRemainingToday, so baseline rises & cap tightens downward!
